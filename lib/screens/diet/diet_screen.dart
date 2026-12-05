@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
-
 import '../../services/database_service.dart';
 
 class DietScreen extends StatefulWidget {
@@ -15,255 +14,226 @@ class _DietScreenState extends State<DietScreen> {
   static const Color _premiumAccent = Color(0xFF6F8CFF);
 
   final AppDatabase _database = AppDatabase();
-
   final ScrollController _dietScrollController = ScrollController();
 
   DateTime _selectedDate = DateTime.now();
-
   List<DietEntry> _entries = [];
-
   List<ExtraCaloriesEntry> _extraCalories = [];
-
   bool _loading = true;
 
   static const List<String> _meals = [
     'Breakfast',
-
     'Mid-morning',
-
     'Lunch',
-
     'Afternoon',
-
     'Post-workout',
-
     'Snack',
-
     'Evening',
-
     'Dinner',
-
     'Night',
   ];
 
-  static const String _newPlanMarker = '__FITTRACK_FINAL_MUSCLE_DIET_V4__';
+  static const String _newPlanMarker =
+      '__FITTRACK_FINAL_DIET_NO_EVENING_SNACKS_V8__';
 
-  static final DateTime _dietStartDate = DateTime(2026, 10, 3);
+  // The replacement plan starts on 5 December 2026. Dates before this remain historical.
+  static final DateTime _dietStartDate = DateTime(2026, 12, 5);
 
-  // FINAL MUSCLE BUILDING DIET — starts 3 October 2026.
-
-  // Item calories/quantities below follow the user's final diet exactly.
-
-  // Daily targets are taken from the TOTAL lines in the final diet plan.
-
-  // Individual food calories remain the exact values listed in the plan.
-
+  // Final adjusted daily calorie totals; evening mess snacks remain excluded.
   static const Map<int, double> _dailyTargets = {
-    DateTime.monday: 2675,
-
-    DateTime.tuesday: 2725,
-
-    DateTime.wednesday: 2660,
-
-    DateTime.thursday: 2760,
-
-    DateTime.friday: 2705,
-
-    DateTime.saturday: 2705,
-
-    DateTime.sunday: 2685,
+    DateTime.monday: 2399,
+    DateTime.tuesday: 2402,
+    DateTime.wednesday: 2400,
+    DateTime.thursday: 2400,
+    DateTime.friday: 2401,
+    DateTime.saturday: 2401,
+    DateTime.sunday: 2400,
   };
 
+  // Final 7-day plan. Existing rice portions are increased to bring each day near 2,400 kcal.
+  // Mess chicken is mixed bone-in/bone-out; the listed meat weight is an estimate.
   static const Map<int, List<_NewDietItem>> _newWeeklyPlan = {
     DateTime.monday: [
-      _NewDietItem('Breakfast', 'Cornflakes', 60, 'g', 220),
-      _NewDietItem('Breakfast', 'Milk', 60, 'ml', 35),
-      _NewDietItem('Breakfast', 'Banana', 2, 'bananas', 210),
-      _NewDietItem('Breakfast', 'Tea', 1, 'cup', 50),
-      _NewDietItem('Breakfast', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Mid-morning', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Lunch', 'Rice', 100, 'g', 130),
-      _NewDietItem('Lunch', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Lunch', 'Mix dal tadka', 2, 'karchul', 180),
-      _NewDietItem('Lunch', 'Masala aloo bhujia', 1, 'small serving', 100),
-
-      _NewDietItem('Snack', 'Aloo toast masala', 1, 'small', 200),
-      _NewDietItem('Snack', 'Tea', 1, 'cup', 50),
-
-      _NewDietItem('Post-workout', 'Whey', 1, 'scoop', 120),
-
-      _NewDietItem('Dinner', 'Rice', 150, 'g', 195),
-      _NewDietItem('Dinner', 'Roti', 3, 'roti', 330),
-      _NewDietItem('Dinner', 'Dal', 2, 'karchul', 180),
-      _NewDietItem('Dinner', 'Manchurian', 1, 'small', 150),
+      _NewDietItem('Breakfast', 'Mess: Cornflakes', 40, 'g', 150),
+      _NewDietItem('Breakfast', 'Mess: Milk', 250, 'ml', 150),
+      _NewDietItem('Breakfast', 'Mess: Bananas (2 medium)', 160, 'g', 150),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 240, 'g cooked', 312),
+      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Lunch', 'Mess: Mix Dal Tadka', 225, 'g', 210),
+      _NewDietItem('Lunch', 'Mess: Aloo Bhujia', 60, 'g', 100),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
+      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Dinner', 'Mess: Dal', 300, 'g', 260),
+      _NewDietItem('Dinner', 'Mess: Mix Bhaji', 100, 'g', 110),
     ],
-
     DateTime.tuesday: [
-      _NewDietItem('Breakfast', 'Paratha', 2, 'paratha', 500),
-      _NewDietItem('Breakfast', 'Bhujia', 1, 'small serving', 100),
-      _NewDietItem('Breakfast', 'Coffee', 1, 'cup', 50),
-      _NewDietItem('Breakfast', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Mid-morning', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Lunch', 'Rice', 150, 'g', 195),
-      _NewDietItem('Lunch', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Lunch', 'Dal', 2, 'karchul', 180),
-      _NewDietItem('Lunch', 'Soybean-aloo curry', 1, 'bowl', 220),
-
-      _NewDietItem('Snack', 'Corn chaat', 1, 'small', 150),
-      _NewDietItem('Snack', 'Tea', 1, 'cup', 50),
-
-      _NewDietItem('Post-workout', 'Whey', 1, 'scoop', 120),
-
-      _NewDietItem('Dinner', 'Veg biryani', 150, 'g', 225),
-      _NewDietItem('Dinner', 'Chole-paneer', 1, 'serving', 220),
-      _NewDietItem('Dinner', 'Rice', 100, 'g', 130),
+      _NewDietItem('Breakfast', 'Mess: Bread', 100, 'g (4 slices)', 250),
+      _NewDietItem('Breakfast', 'Mess: Butter', 5, 'g', 35),
+      _NewDietItem('Breakfast', 'Mess: Coffee', 150, 'ml', 60),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 240, 'g cooked', 312),
+      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem(
+        'Lunch',
+        'Mess: Soya Bean Aloo Curry (extra soya chunks)',
+        180,
+        'g',
+        240,
+      ),
+      _NewDietItem('Lunch', 'Mess: Dal', 150, 'g', 135),
+      _NewDietItem('Lunch', 'Mess: Curd', 100, 'g', 65),
+      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 75, 'g', 98),
+      _NewDietItem('Dinner', 'Mess: Chole with Paneer', 200, 'g', 250),
+      _NewDietItem('Dinner', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
     ],
-
     DateTime.wednesday: [
-      _NewDietItem('Breakfast', 'Bread', 3, 'slices', 210),
-      _NewDietItem('Breakfast', 'Mess boiled eggs', 2, 'eggs', 140),
-      _NewDietItem('Breakfast', 'Tea', 1, 'cup', 50),
-      _NewDietItem('Breakfast', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Mid-morning', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Lunch', 'Rice', 100, 'g', 130),
-      _NewDietItem('Lunch', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Lunch', 'Dal', 2, 'karchul', 180),
-      _NewDietItem('Lunch', 'Fish curry', 2, 'pieces', 250),
-      _NewDietItem('Lunch', 'Salad', 1, 'small', 30),
-
-      _NewDietItem('Snack', 'Namkeen', 1, 'small', 150),
-      _NewDietItem('Snack', 'Elaichi tea', 1, 'cup', 50),
-
-      _NewDietItem('Post-workout', 'Whey', 1, 'scoop', 120),
-
-      _NewDietItem('Dinner', 'Jeera rice', 100, 'g', 130),
-      _NewDietItem('Dinner', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Dinner', 'Dal', 2, 'karchul', 180),
-      _NewDietItem('Dinner', 'Chicken kasa', 4, 'pieces', 300),
+      _NewDietItem('Breakfast', 'Mess: Bread', 100, 'g (4 slices)', 250),
+      _NewDietItem('Breakfast', 'Mess: Butter', 5, 'g', 35),
+      _NewDietItem('Breakfast', 'Mess: Boiled Eggs', 2, 'eggs', 144),
+      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 2, 'eggs', 144),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 225, 'g cooked', 293),
+      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem(
+        'Lunch',
+        'Mess: Mustard Fish Curry (no-peti)',
+        140,
+        'g drained fish / 2 pieces',
+        250,
+      ),
+      _NewDietItem('Lunch', 'Mess: Dal', 150, 'g', 135),
+      _NewDietItem('Lunch', 'Mess: Salad', 50, 'g', 20),
+      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Dinner', 'Mess: Jeera Rice', 80, 'g', 120),
+      _NewDietItem(
+        'Dinner',
+        'Mess: Chicken Kasa',
+        4,
+        'mixed pieces (~160 g drained meat)',
+        290,
+      ),
+      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'eggs', 144),
     ],
-
     DateTime.thursday: [
-      _NewDietItem('Breakfast', 'Puri', 2, 'puri', 260),
-      _NewDietItem('Breakfast', 'Gugni', 1, 'small bowl', 180),
-      _NewDietItem('Breakfast', 'Tea', 1, 'cup', 50),
-      _NewDietItem('Breakfast', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Mid-morning', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Lunch', 'Rice', 100, 'g', 130),
-      _NewDietItem('Lunch', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Lunch', 'Dal', 2, 'karchul', 180),
-      _NewDietItem('Lunch', 'Besan sabji', 1, 'serving', 180),
-
-      _NewDietItem('Snack', 'Kachori', 1, 'piece', 180),
-      _NewDietItem('Snack', 'Tea', 1, 'cup', 50),
-
-      _NewDietItem('Post-workout', 'Whey', 1, 'scoop', 120),
-
-      _NewDietItem('Dinner', 'Rice', 200, 'g', 260),
-      _NewDietItem('Dinner', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Dinner', 'Dal fry', 2, 'karchul', 180),
-      _NewDietItem('Dinner', 'Paneer bhurji', 1, 'small', 180),
-      _NewDietItem('Dinner', 'Small ice-cream cone', 1, 'cone', 100),
+      _NewDietItem('Breakfast', 'Mess: Bread', 100, 'g (4 slices)', 250),
+      _NewDietItem('Breakfast', 'Mess: Butter', 5, 'g', 35),
+      _NewDietItem('Breakfast', 'Mess: Ghugni', 75, 'g', 110),
+      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 190, 'g cooked', 253),
+      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Lunch', 'Mess: Dal', 150, 'g', 135),
+      _NewDietItem('Lunch', 'Mess: Besan Sabji', 120, 'g', 160),
+      _NewDietItem('Lunch', 'Mess: Dahi', 100, 'g', 65),
+      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Dinner', 'Mess: Dal Fry', 150, 'g', 145),
+      _NewDietItem('Dinner', 'Mess: Paneer Bhurji', 120, 'g', 240),
+      _NewDietItem('Dinner', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
     ],
-
     DateTime.friday: [
-      _NewDietItem('Breakfast', 'Poha + aloo-tamatar sabji', 200, 'g', 350),
-      _NewDietItem('Breakfast', 'Mess boiled eggs', 2, 'eggs', 140),
-      _NewDietItem('Breakfast', 'Coffee', 1, 'cup', 50),
-      _NewDietItem('Breakfast', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Mid-morning', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Lunch', 'Rice', 100, 'g', 130),
-      _NewDietItem('Lunch', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Lunch', 'Dal', 2, 'karchul', 180),
-      _NewDietItem('Lunch', 'Fish curry', 2, 'pieces', 250),
-
-      _NewDietItem('Snack', 'Biscuit', 1, 'packet', 120),
-      _NewDietItem('Snack', 'Tea', 1, 'cup', 50),
-
-      _NewDietItem('Post-workout', 'Whey', 1, 'scoop', 120),
-
-      _NewDietItem('Dinner', 'Chicken biryani', 275, 'g (250–300 g)', 525),
-      _NewDietItem('Dinner', 'Gulab jamun', 1, 'piece', 100),
-
-      _NewDietItem('Dinner', 'Extra rice', 100, 'g', 130),
+      _NewDietItem('Breakfast', 'Mess: Bread', 100, 'g (4 slices)', 250),
+      _NewDietItem('Breakfast', 'Mess: Butter', 5, 'g', 35),
+      _NewDietItem('Breakfast', 'Mess: Boiled Eggs', 2, 'eggs', 144),
+      _NewDietItem('Breakfast', 'Mess: Coffee', 150, 'ml', 60),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 2, 'eggs', 144),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 222, 'g cooked', 289),
+      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem(
+        'Lunch',
+        'Mess: Mustard Fish Curry',
+        140,
+        'g drained fish / 2 pieces',
+        250,
+      ),
+      _NewDietItem('Lunch', 'Mess: Dal', 150, 'g', 135),
+      _NewDietItem('Lunch', 'Mess: Roasted Papad', 15, 'g / 1 piece', 45),
+      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem(
+        'Dinner',
+        'Mess: Chicken Biryani',
+        260,
+        'g rice + 4 mixed chicken pieces (~150 g meat)',
+        520,
+      ),
+      _NewDietItem('Dinner', 'Mess: Raita', 100, 'g', 60),
+      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'eggs', 144),
     ],
-
     DateTime.saturday: [
-      _NewDietItem('Lunch', 'Rice', 200, 'g', 260),
-      _NewDietItem('Lunch', 'Roti', 3, 'roti', 330),
-      _NewDietItem('Lunch', 'Dal', 2, 'karchul', 180),
-      _NewDietItem('Lunch', 'Kala chana', 1, 'small bowl', 150),
-
-      _NewDietItem('Afternoon', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Snack', 'Maggi', 1, 'small serving', 250),
-      _NewDietItem('Snack', 'Coffee', 1, 'cup', 50),
-
-      _NewDietItem('Post-workout', 'Whey', 1, 'scoop', 120),
-
-      _NewDietItem('Dinner', 'Rice', 200, 'g', 260),
-      _NewDietItem('Dinner', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Dinner', 'Dal fry', 2, 'karchul', 180),
-      _NewDietItem('Dinner', 'Chicken Mughlai', 4, 'pieces', 350),
-
-      _NewDietItem('Night', 'Whole eggs', 3, 'eggs', 210),
+      _NewDietItem('Breakfast', 'Mess: Cornflakes', 40, 'g', 150),
+      _NewDietItem('Breakfast', 'Mess: Milk', 200, 'ml', 120),
+      _NewDietItem('Breakfast', 'Mess: Bananas (2 medium)', 160, 'g', 150),
+      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 222, 'g cooked', 289),
+      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Lunch', 'Mess: Kala Chana', 130, 'g', 170),
+      _NewDietItem('Lunch', 'Mess: Dal & Dahi Kadhi', 150, 'g combined', 130),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
+      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Dinner', 'Mess: Dal Fry', 75, 'g', 75),
+      _NewDietItem(
+        'Dinner',
+        'Mess: Chicken Mughlai',
+        4,
+        'mixed pieces (~160 g drained meat)',
+        310,
+      ),
     ],
-
     DateTime.sunday: [
-      _NewDietItem('Lunch', 'Green pea pulao', 200, 'g', 300),
-      _NewDietItem('Lunch', 'Roti', 2, 'roti', 220),
-      _NewDietItem('Lunch', 'Dal fry', 2, 'karchul', 180),
-      _NewDietItem('Lunch', 'Egg curry', 2, 'mess eggs', 220),
-
-      _NewDietItem('Afternoon', 'Whole eggs', 3, 'eggs', 210),
-
-      _NewDietItem('Snack', 'Pakoda', 1, 'small', 150),
-      _NewDietItem('Snack', 'Ginger milk tea', 1, 'cup', 60),
-
-      _NewDietItem('Post-workout', 'Whey', 1, 'scoop', 120),
-
-      _NewDietItem('Dinner', 'Rice', 200, 'g', 260),
-      _NewDietItem('Dinner', 'Roti', 3, 'roti', 330),
-      _NewDietItem('Dinner', 'Dal', 2, 'karchul', 180),
-      _NewDietItem('Dinner', 'Chicken chilli/curry', 4, 'pieces', 300),
-
-      _NewDietItem('Night', 'Whole eggs', 3, 'eggs', 210),
+      _NewDietItem('Breakfast', 'Mess: Dosa', 160, 'g (2 medium)', 280),
+      _NewDietItem('Breakfast', 'Mess: Sambar', 225, 'g', 120),
+      _NewDietItem('Breakfast', 'Mess: Badam Chutney', 15, 'g / 1 tbsp', 45),
+      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
+      _NewDietItem('Lunch', 'Mess: Green Pea Pulao', 150, 'g', 220),
+      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Lunch', 'Mess: Egg Curry', 2, 'mess eggs with light gravy', 190),
+      _NewDietItem('Lunch', 'Mess: Dal Fry', 150, 'g', 145),
+      _NewDietItem('Lunch', 'Personal: Boiled Egg', 1, 'egg', 72),
+      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 97, 'g cooked', 127),
+      _NewDietItem(
+        'Dinner',
+        'Mess: Chilli Chicken / Chicken Curry',
+        4,
+        'mixed pieces (~160 g drained meat)',
+        300,
+      ),
+      _NewDietItem('Dinner', 'Mess: Dal & Mix Bhaji', 130, 'g combined', 110),
     ],
   };
 
   @override
   void initState() {
     super.initState();
-
     _loadData();
   }
 
   String get _dayName {
     const days = [
       'Monday',
-
       'Tuesday',
-
       'Wednesday',
-
       'Thursday',
-
       'Friday',
-
       'Saturday',
-
       'Sunday',
     ];
-
     return days[_selectedDate.weekday - 1];
   }
 
@@ -282,13 +252,11 @@ class _DietScreenState extends State<DietScreen> {
 
     final entries = await _database.getDietEntries(
       userId: 'user1',
-
       date: _selectedDate,
     );
 
     final extra = await _database.getExtraCalories(
       userId: 'user1',
-
       date: _selectedDate,
     );
 
@@ -302,9 +270,7 @@ class _DietScreenState extends State<DietScreen> {
 
     setState(() {
       _entries = visibleEntries;
-
       _extraCalories = extra;
-
       _loading = false;
     });
   }
@@ -327,19 +293,14 @@ class _DietScreenState extends State<DietScreen> {
 
     entries.sort((a, b) {
       final aMeal = mealOrder[a.meal] ?? 999;
-
       final bMeal = mealOrder[b.meal] ?? 999;
-
       if (aMeal != bMeal) return aMeal.compareTo(bMeal);
 
       final aPlan = planOrder[_planKey(a.meal, a.foodName)];
-
       final bPlan = planOrder[_planKey(b.meal, b.foodName)];
 
       if (aPlan != null && bPlan != null) return aPlan.compareTo(bPlan);
-
       if (aPlan != null) return -1;
-
       if (bPlan != null) return 1;
 
       return a.id.compareTo(b.id);
@@ -350,29 +311,42 @@ class _DietScreenState extends State<DietScreen> {
     if (_selectedDate.isBefore(_dietStartDate)) return;
 
     final plan = _currentPlan;
-
     final existing = await _database.getDietEntries(
       userId: 'user1',
       date: _selectedDate,
     );
 
-    // V4 marker means this date has already been migrated
-    // to the final muscle-building diet.
-    final alreadyApplied = existing.any(
-      (entry) => entry.foodName == _newPlanMarker,
-    );
+    // V8 is a one-time full cleanup of all old diet entries on this date.
+    // Once V8 is present, this date will never be overwritten again.
+    if (existing.any((entry) => entry.foodName == _newPlanMarker)) return;
 
-    if (alreadyApplied) return;
+    final validPlanKeys = plan
+        .map((item) => _planKey(item.meal, item.foodName))
+        .toSet();
+    final keptEatenKeys = <String>{};
 
-    // IMPORTANT:
-    // Only User1 diet entries for the selected date are removed.
-    // No workout, User2, backup, health, or other app data is touched.
+    // Remove all old markers, all uneaten items, and any item not belonging
+    // to the final 7-day plan so no duplicate old diet items remain.
     for (final entry in existing) {
-      await _database.deleteDietEntry(id: entry.id, userId: 'user1');
+      final key = _planKey(entry.meal, entry.foodName);
+      final isMetaOrMarker =
+          entry.meal == '__META__' ||
+          entry.foodName.trim().toLowerCase().startsWith('__fittrack_');
+      final isAlreadyEatenCurrentItem =
+          entry.eaten && validPlanKeys.contains(key);
+
+      if (isMetaOrMarker || !isAlreadyEatenCurrentItem) {
+        await _database.deleteDietEntry(id: entry.id, userId: 'user1');
+      } else {
+        keptEatenKeys.add(key);
+      }
     }
 
-    // Seed the FINAL diet for this date.
+    // Insert only the final plan items that are not already marked eaten.
     for (final item in plan) {
+      final key = _planKey(item.meal, item.foodName);
+      if (keptEatenKeys.contains(key)) continue;
+
       await _database.saveDietEntry(
         userId: 'user1',
         date: _selectedDate,
@@ -387,8 +361,7 @@ class _DietScreenState extends State<DietScreen> {
       );
     }
 
-    // Mark this date as migrated so the diet is NOT
-    // deleted/recreated every time the screen opens.
+    // V8 marker makes the replacement idempotent for this user/date.
     await _database.saveDietEntry(
       userId: 'user1',
       date: _selectedDate,
@@ -406,23 +379,17 @@ class _DietScreenState extends State<DietScreen> {
   Future<void> _selectDate() async {
     final picked = await showDatePicker(
       context: context,
-
       initialDate: _selectedDate,
-
       firstDate: DateTime(2025, 1, 1),
-
       lastDate: DateTime(2035, 12, 31),
-
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.dark(
               primary: AppTheme.primary,
-
               surface: AppTheme.surface,
             ),
           ),
-
           child: child!,
         );
       },
@@ -441,25 +408,17 @@ class _DietScreenState extends State<DietScreen> {
     if (!entry.eaten) {
       await _database.updateDietEntry(
         id: entry.id,
-
         userId: 'user1',
-
         actualQuantity: entry.plannedQuantity,
-
         actualCalories: entry.plannedCalories,
-
         eaten: true,
       );
     } else {
       await _database.updateDietEntry(
         id: entry.id,
-
         userId: 'user1',
-
         actualQuantity: 0,
-
         actualCalories: 0,
-
         eaten: false,
       );
     }
@@ -470,85 +429,59 @@ class _DietScreenState extends State<DietScreen> {
   Future<void> _editDietEntry(DietEntry entry) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
-
       backgroundColor: AppTheme.surface,
-
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-
       builder: (sheetContext) {
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-
             child: Column(
               mainAxisSize: MainAxisSize.min,
-
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
                 Center(
                   child: Container(
                     width: 42,
-
                     height: 4,
-
                     decoration: BoxDecoration(
                       color: Colors.white24,
-
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 18),
-
                 Text(
                   entry.foodName,
-
                   style: const TextStyle(
                     fontSize: 18,
-
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 const SizedBox(height: 14),
-
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-
                   leading: const CircleAvatar(
                     backgroundColor: Colors.white10,
-
                     child: Icon(Icons.today, color: Colors.cyan),
                   ),
-
                   title: const Text('Edit for Today'),
-
                   subtitle: const Text(
                     "Change only today's actual quantity and calories",
                   ),
-
                   onTap: () => Navigator.pop(sheetContext, 'today'),
                 ),
-
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-
                   leading: const CircleAvatar(
                     backgroundColor: Colors.white10,
-
                     child: Icon(Icons.calendar_month, color: Colors.cyan),
                   ),
-
                   title: const Text('Edit for Diet'),
-
                   subtitle: const Text(
                     'Change the planned quantity and calories for the diet',
                   ),
-
                   onTap: () => Navigator.pop(sheetContext, 'diet'),
                 ),
               ],
@@ -565,18 +498,14 @@ class _DietScreenState extends State<DietScreen> {
     if (choice == 'today') {
       result = await showDialog<bool>(
         context: context,
-
         builder: (_) => EditDietTodayDialog(entry: entry, database: _database),
       );
     } else {
       result = await showDialog<bool>(
         context: context,
-
         builder: (_) => EditDietPlanDialog(
           entry: entry,
-
           database: _database,
-
           dayOfWeek: _selectedDate.weekday,
         ),
       );
@@ -590,24 +519,17 @@ class _DietScreenState extends State<DietScreen> {
   Future<void> _deleteDietEntry(DietEntry entry) async {
     final confirmed = await showDialog<bool>(
       context: context,
-
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surface,
-
         title: const Text('Delete food?'),
-
         content: Text('Delete ${entry.foodName} from ${entry.meal}?'),
-
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-
             child: const Text('Cancel'),
           ),
-
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-
             child: const Text('Delete'),
           ),
         ],
@@ -617,14 +539,12 @@ class _DietScreenState extends State<DietScreen> {
     if (confirmed != true) return;
 
     await _database.deleteDietEntry(id: entry.id, userId: 'user1');
-
     await _loadData();
   }
 
   Future<void> _addCustomFood(String meal) async {
     final result = await showDialog<bool>(
       context: context,
-
       builder: (_) =>
           AddDietDialog(meal: meal, database: _database, date: _selectedDate),
     );
@@ -637,7 +557,6 @@ class _DietScreenState extends State<DietScreen> {
   Future<void> _addExtraCalories() async {
     final result = await showDialog<bool>(
       context: context,
-
       builder: (_) =>
           AddExtraCaloriesDialog(database: _database, date: _selectedDate),
     );
@@ -650,26 +569,19 @@ class _DietScreenState extends State<DietScreen> {
   Future<void> _deleteExtraCalories(ExtraCaloriesEntry entry) async {
     final confirmed = await showDialog<bool>(
       context: context,
-
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.surface,
-
         title: const Text('Delete extra calories?'),
-
         content: Text(
           '${entry.calories.toStringAsFixed(0)} kcal will be removed.',
         ),
-
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-
             child: const Text('Cancel'),
           ),
-
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-
             child: const Text('Delete'),
           ),
         ],
@@ -679,7 +591,6 @@ class _DietScreenState extends State<DietScreen> {
     if (confirmed != true) return;
 
     await _database.deleteExtraCalories(id: entry.id, userId: 'user1');
-
     await _refreshData();
   }
 
@@ -704,67 +615,49 @@ class _DietScreenState extends State<DietScreen> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-
       decoration: BoxDecoration(
         color: AppTheme.surface,
-
         borderRadius: BorderRadius.circular(20),
-
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
-
             blurRadius: 18,
-
             offset: const Offset(0, 8),
           ),
         ],
       ),
-
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-
           children: [
             Row(
               children: [
                 Expanded(
                   child: Text(
                     meal,
-
                     style: const TextStyle(
                       fontSize: 18,
-
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-
                 IconButton(
                   onPressed: () => _addCustomFood(meal),
-
                   icon: const Icon(Icons.add_circle_outline),
-
                   tooltip: 'Add food',
                 ),
               ],
             ),
-
             if (entries.isEmpty)
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 8, 4, 8),
-
                 child: Text(
                   'No food added',
-
                   style: TextStyle(color: Colors.white38),
                 ),
               ),
-
             ...entries.map(_buildFoodItem),
           ],
         ),
@@ -775,82 +668,59 @@ class _DietScreenState extends State<DietScreen> {
   Widget _buildFoodItem(DietEntry entry) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-
       padding: const EdgeInsets.all(12),
-
       decoration: BoxDecoration(
         color: AppTheme.surfaceElevated,
-
         borderRadius: BorderRadius.circular(12),
       ),
-
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
           Checkbox(
             value: entry.eaten,
-
             activeColor: _premiumAccent,
-
             onChanged: (_) => _toggleEaten(entry),
           ),
-
           const SizedBox(width: 4),
-
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-
                 children: [
                   Text(
                     entry.foodName,
-
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
-
                       fontSize: 15,
                     ),
                   ),
-
                   const SizedBox(height: 4),
-
                   if (!entry.eaten)
                     Text(
                       'Planned: ${_formatQuantity(entry.plannedQuantity)} '
                       '${entry.quantityUnit} • '
                       '${entry.plannedCalories.toStringAsFixed(0)} kcal',
-
                       style: const TextStyle(
                         color: Colors.white54,
-
                         fontSize: 12,
                       ),
                     ),
-
                   if (entry.eaten) ...[
                     const SizedBox(height: 3),
-
                     Text(
                       'Actual: ${_formatQuantity(entry.actualQuantity)} '
                       '${entry.quantityUnit}',
-
                       style: const TextStyle(
                         color: _premiumAccent,
                         fontSize: 12,
                       ),
                     ),
-
                     if (entry.actualCalories > 0)
                       Text(
                         '${entry.actualCalories.toStringAsFixed(0)} kcal logged',
-
                         style: const TextStyle(
                           color: _premiumAccent,
-
                           fontSize: 12,
                         ),
                       ),
@@ -859,32 +729,22 @@ class _DietScreenState extends State<DietScreen> {
               ),
             ),
           ),
-
           IconButton(
             onPressed: () => _editDietEntry(entry),
-
             icon: const Icon(
               Icons.edit_outlined,
-
               size: 18,
-
               color: Colors.white38,
             ),
-
             tooltip: 'Edit',
           ),
-
           IconButton(
             onPressed: () => _deleteDietEntry(entry),
-
             icon: const Icon(
               Icons.delete_outline,
-
               size: 18,
-
               color: Colors.white38,
             ),
-
             tooltip: 'Delete',
           ),
         ],
@@ -895,88 +755,66 @@ class _DietScreenState extends State<DietScreen> {
   Widget _buildExtraCalories() {
     final totalExtra = _extraCalories.fold<double>(
       0,
-
       (sum, item) => sum + item.calories,
     );
 
     return Container(
       padding: const EdgeInsets.all(16),
-
       decoration: BoxDecoration(
         color: const Color(0xFF1A1D24),
-
         borderRadius: BorderRadius.circular(18),
       ),
-
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
           Row(
             children: [
               const Expanded(
                 child: Text(
                   'Extra Calories',
-
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ),
-
               IconButton(
                 onPressed: _addExtraCalories,
-
                 icon: const Icon(Icons.add_circle_outline),
               ),
             ],
           ),
-
           if (_extraCalories.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 6, bottom: 4),
-
               child: Text(
                 'No extra calories',
-
                 style: TextStyle(color: Colors.white38),
               ),
             ),
-
           ..._extraCalories.map(
             (entry) => ListTile(
               contentPadding: EdgeInsets.zero,
-
               title: Text(
                 entry.description.isEmpty
                     ? 'Extra calories'
                     : entry.description,
               ),
-
               subtitle: Text('${entry.calories.toStringAsFixed(0)} kcal'),
-
               trailing: IconButton(
                 onPressed: () => _deleteExtraCalories(entry),
-
                 icon: const Icon(Icons.delete_outline, color: Colors.white54),
               ),
             ),
           ),
-
           if (_extraCalories.isNotEmpty) ...[
             const Divider(color: Colors.white12),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
               children: [
                 const Text(
                   'Extra Total',
-
                   style: TextStyle(color: Colors.white70),
                 ),
-
                 Text(
                   '${totalExtra.toStringAsFixed(0)} kcal',
-
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -993,7 +831,6 @@ class _DietScreenState extends State<DietScreen> {
 
   double get _caloriePercentage {
     if (_plannedCalories <= 0) return 0;
-
     return (_actualCalories / _plannedCalories) * 100;
   }
 
@@ -1080,50 +917,36 @@ class _DietScreenState extends State<DietScreen> {
   Widget _buildDateCard() {
     return InkWell(
       onTap: _selectDate,
-
       borderRadius: BorderRadius.circular(18),
-
       child: Container(
         padding: const EdgeInsets.all(18),
-
         decoration: BoxDecoration(
           color: const Color(0xFF1A1D24),
-
           borderRadius: BorderRadius.circular(18),
         ),
-
         child: Row(
           children: [
             const Icon(Icons.calendar_today_outlined, color: _premiumAccent),
-
             const SizedBox(width: 14),
-
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-
                 children: [
                   const Text(
                     'Selected Date',
-
                     style: TextStyle(color: Colors.white54, fontSize: 12),
                   ),
-
                   const SizedBox(height: 4),
-
                   Text(
                     '$_dayName • ${_formatDate(_selectedDate)}',
-
                     style: const TextStyle(
                       fontSize: 16,
-
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],
               ),
             ),
-
             const Icon(Icons.chevron_right, color: Colors.white54),
           ],
         ),
@@ -1133,62 +956,46 @@ class _DietScreenState extends State<DietScreen> {
 
   Widget _buildFinalTotal() {
     final planned = _plannedCalories;
-
     final actual = _actualCalories;
-
     final remaining = planned - actual;
 
     return Container(
       padding: const EdgeInsets.all(20),
-
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
-
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
           const Text(
             'Daily Total',
-
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-
           const SizedBox(height: 12),
-
           Row(
             children: [
               Expanded(
                 child: _totalValue(
                   'Target',
-
                   '${planned.toStringAsFixed(0)} kcal',
                 ),
               ),
-
               Expanded(
                 child: _totalValue(
                   'Eaten',
-
                   '${actual.toStringAsFixed(0)} kcal',
                 ),
               ),
             ],
           ),
-
           const SizedBox(height: 10),
-
           Text(
             remaining >= 0
                 ? '${remaining.toStringAsFixed(0)} kcal remaining'
                 : '${remaining.abs().toStringAsFixed(0)} kcal over target',
-
             style: TextStyle(
               color: remaining >= 0 ? Colors.white54 : Colors.orange,
-
               fontSize: 12,
             ),
           ),
@@ -1200,19 +1007,14 @@ class _DietScreenState extends State<DietScreen> {
   Widget _totalValue(String title, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-
       children: [
         Text(
           title,
-
           style: const TextStyle(color: Colors.white54, fontSize: 12),
         ),
-
         const SizedBox(height: 4),
-
         Text(
           value,
-
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
       ],
@@ -1223,37 +1025,24 @@ class _DietScreenState extends State<DietScreen> {
     if (value == value.roundToDouble()) {
       return value.toInt().toString();
     }
-
     return value.toStringAsFixed(1);
   }
 
   String _formatDate(DateTime date) {
     const months = [
       'January',
-
       'February',
-
       'March',
-
       'April',
-
       'May',
-
       'June',
-
       'July',
-
       'August',
-
       'September',
-
       'October',
-
       'November',
-
       'December',
     ];
-
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
@@ -1261,58 +1050,40 @@ class _DietScreenState extends State<DietScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.background,
-
       appBar: AppBar(
         backgroundColor: AppTheme.background,
-
         elevation: 0,
-
         title: const Text(
           'Diet',
-
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
           ),
         ),
-
         actions: [
           IconButton(
             onPressed: _selectDate,
-
             icon: const Icon(Icons.calendar_month_outlined, size: 22),
           ),
         ],
       ),
-
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _refreshData,
-
               child: ListView(
                 controller: _dietScrollController,
-
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
-
                 children: [
                   _buildDateCard(),
-
                   const SizedBox(height: 16),
-
                   _buildCaloriesSummary(),
-
                   const SizedBox(height: 24),
-
                   ..._meals.map(_buildMealSection),
-
                   const SizedBox(height: 4),
-
                   _buildExtraCalories(),
-
                   const SizedBox(height: 20),
-
                   _buildFinalTotal(),
                 ],
               ),
@@ -1323,63 +1094,44 @@ class _DietScreenState extends State<DietScreen> {
   @override
   void dispose() {
     _dietScrollController.dispose();
-
     _database.close();
-
     super.dispose();
   }
 }
 
 // ================================================================
-
 // NEW DIET PLAN MODEL
-
 // ================================================================
 
 class _NewDietItem {
   final String meal;
-
   final String foodName;
-
   final double quantity;
-
   final String unit;
-
   final double calories;
 
   const _NewDietItem(
     this.meal,
-
     this.foodName,
-
     this.quantity,
-
     this.unit,
-
     this.calories,
   );
 }
 
 // ================================================================
-
 // ADD DIET DIALOG
-
 // ================================================================
 
 class AddDietDialog extends StatefulWidget {
   final String meal;
-
   final AppDatabase database;
-
   final DateTime date;
 
   const AddDietDialog({
     super.key,
-
     required this.meal,
-
     required this.database,
-
     required this.date,
   });
 
@@ -1389,44 +1141,32 @@ class AddDietDialog extends StatefulWidget {
 
 class _AddDietDialogState extends State<AddDietDialog> {
   final _foodController = TextEditingController();
-
   final _quantityController = TextEditingController();
-
   final _unitController = TextEditingController();
-
   final _caloriesController = TextEditingController();
 
   bool _eaten = false;
-
   bool _saving = false;
 
   @override
   void dispose() {
     _foodController.dispose();
-
     _quantityController.dispose();
-
     _unitController.dispose();
-
     _caloriesController.dispose();
-
     super.dispose();
   }
 
   Future<void> _save() async {
     final food = _foodController.text.trim();
-
     final quantity = double.tryParse(_quantityController.text.trim());
-
     final unit = _unitController.text.trim();
-
     final calories = double.tryParse(_caloriesController.text.trim());
 
     if (food.isEmpty || quantity == null || quantity <= 0 || unit.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter food, quantity and unit')),
       );
-
       return;
     }
 
@@ -1438,28 +1178,18 @@ class _AddDietDialogState extends State<AddDietDialog> {
 
     await widget.database.saveDietEntry(
       userId: 'user1',
-
       date: widget.date,
-
       meal: widget.meal,
-
       foodName: food,
-
       plannedQuantity: quantity,
-
       quantityUnit: unit,
-
       plannedCalories: plannedCalories,
-
       actualQuantity: _eaten ? quantity : 0,
-
       actualCalories: _eaten ? plannedCalories : 0,
-
       eaten: _eaten,
     );
 
     if (!mounted) return;
-
     Navigator.pop(context, true);
   }
 
@@ -1467,77 +1197,53 @@ class _AddDietDialogState extends State<AddDietDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppTheme.surface,
-
       title: Text('Add ${widget.meal} Food'),
-
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-
           children: [
             TextField(
               controller: _foodController,
-
               decoration: const InputDecoration(
                 labelText: 'Food name',
-
                 hintText: 'Example: Eggs',
               ),
             ),
-
             const SizedBox(height: 12),
-
             TextField(
               controller: _quantityController,
-
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-
               decoration: const InputDecoration(
                 labelText: 'Planned quantity',
-
                 hintText: 'Example: 6',
               ),
             ),
-
             const SizedBox(height: 12),
-
             TextField(
               controller: _unitController,
-
               decoration: const InputDecoration(
                 labelText: 'Quantity / serving',
-
                 hintText: 'Example: eggs / slices / g / serving',
               ),
             ),
-
             const SizedBox(height: 12),
-
             TextField(
               controller: _caloriesController,
-
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-
               decoration: const InputDecoration(
                 labelText: 'Planned calories (optional)',
-
                 hintText: 'Leave blank if unknown',
               ),
             ),
-
             const SizedBox(height: 8),
-
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-
               title: const Text('Already eaten'),
-
               value: _eaten,
-
               onChanged: (value) {
                 setState(() {
                   _eaten = value ?? false;
@@ -1547,23 +1253,17 @@ class _AddDietDialogState extends State<AddDietDialog> {
           ],
         ),
       ),
-
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-
           child: const Text('Cancel'),
         ),
-
         FilledButton(
           onPressed: _saving ? null : _save,
-
           child: _saving
               ? const SizedBox(
                   width: 18,
-
                   height: 18,
-
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Text('Save'),
@@ -1574,21 +1274,16 @@ class _AddDietDialogState extends State<AddDietDialog> {
 }
 
 // ================================================================
-
 // EDIT FOR TODAY DIALOG
-
 // ================================================================
 
 class EditDietTodayDialog extends StatefulWidget {
   final DietEntry entry;
-
   final AppDatabase database;
 
   const EditDietTodayDialog({
     super.key,
-
     required this.entry,
-
     required this.database,
   });
 
@@ -1598,19 +1293,15 @@ class EditDietTodayDialog extends StatefulWidget {
 
 class _EditDietTodayDialogState extends State<EditDietTodayDialog> {
   late final TextEditingController _quantityController;
-
   late final TextEditingController _caloriesController;
-
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-
     _quantityController = TextEditingController(
       text: widget.entry.actualQuantity.toString(),
     );
-
     _caloriesController = TextEditingController(
       text: widget.entry.actualCalories.toString(),
     );
@@ -1619,22 +1310,18 @@ class _EditDietTodayDialogState extends State<EditDietTodayDialog> {
   @override
   void dispose() {
     _quantityController.dispose();
-
     _caloriesController.dispose();
-
     super.dispose();
   }
 
   Future<void> _save() async {
     final quantity = double.tryParse(_quantityController.text.trim());
-
     final calories = double.tryParse(_caloriesController.text.trim());
 
     if (quantity == null || calories == null || quantity < 0 || calories < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter valid quantity and calories')),
       );
-
       return;
     }
 
@@ -1642,18 +1329,13 @@ class _EditDietTodayDialogState extends State<EditDietTodayDialog> {
 
     await widget.database.updateDietEntry(
       id: widget.entry.id,
-
       userId: 'user1',
-
       actualQuantity: quantity,
-
       actualCalories: calories,
-
       eaten: widget.entry.eaten,
     );
 
     if (!mounted) return;
-
     Navigator.pop(context, true);
   }
 
@@ -1661,86 +1343,62 @@ class _EditDietTodayDialogState extends State<EditDietTodayDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppTheme.surface,
-
       title: Text('Edit for Today — ${widget.entry.foodName}'),
-
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-
           children: [
             Align(
               alignment: Alignment.centerLeft,
-
               child: Text(
                 'Planned: ${widget.entry.quantityUnit} • '
                 '${widget.entry.plannedCalories.toStringAsFixed(0)} kcal',
-
                 style: const TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
-
             const SizedBox(height: 16),
-
             TextField(
               controller: _quantityController,
-
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-
               decoration: InputDecoration(
                 labelText: 'Actual quantity (${widget.entry.quantityUnit})',
               ),
             ),
-
             const SizedBox(height: 12),
-
             TextField(
               controller: _caloriesController,
-
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-
               decoration: const InputDecoration(
                 labelText: 'Actual calories',
-
                 suffixText: 'kcal',
               ),
             ),
-
             const SizedBox(height: 10),
-
             const Align(
               alignment: Alignment.centerLeft,
-
               child: Text(
                 'The checkbox still controls whether this food counts as eaten today.',
-
                 style: TextStyle(color: Colors.white38, fontSize: 11),
               ),
             ),
           ],
         ),
       ),
-
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context, false),
-
           child: const Text('Cancel'),
         ),
-
         FilledButton(
           onPressed: _saving ? null : _save,
-
           child: _saving
               ? const SizedBox(
                   width: 18,
-
                   height: 18,
-
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Text('Save'),
@@ -1751,25 +1409,18 @@ class _EditDietTodayDialogState extends State<EditDietTodayDialog> {
 }
 
 // ================================================================
-
 // EDIT FOR DIET DIALOG
-
 // ================================================================
 
 class EditDietPlanDialog extends StatefulWidget {
   final DietEntry entry;
-
   final AppDatabase database;
-
   final int dayOfWeek;
 
   const EditDietPlanDialog({
     super.key,
-
     required this.entry,
-
     required this.database,
-
     required this.dayOfWeek,
   });
 
@@ -1779,23 +1430,17 @@ class EditDietPlanDialog extends StatefulWidget {
 
 class _EditDietPlanDialogState extends State<EditDietPlanDialog> {
   late final TextEditingController _quantityController;
-
   late final TextEditingController _unitController;
-
   late final TextEditingController _caloriesController;
-
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-
     _quantityController = TextEditingController(
       text: widget.entry.plannedQuantity.toString(),
     );
-
     _unitController = TextEditingController(text: widget.entry.quantityUnit);
-
     _caloriesController = TextEditingController(
       text: widget.entry.plannedCalories.toString(),
     );
@@ -1804,19 +1449,14 @@ class _EditDietPlanDialogState extends State<EditDietPlanDialog> {
   @override
   void dispose() {
     _quantityController.dispose();
-
     _unitController.dispose();
-
     _caloriesController.dispose();
-
     super.dispose();
   }
 
   Future<void> _save() async {
     final quantity = double.tryParse(_quantityController.text.trim());
-
     final unit = _unitController.text.trim();
-
     final calories = double.tryParse(_caloriesController.text.trim());
 
     if (quantity == null ||
@@ -1827,50 +1467,34 @@ class _EditDietPlanDialogState extends State<EditDietPlanDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter valid planned values')),
       );
-
       return;
     }
 
     setState(() => _saving = true);
 
     // Update every already-saved daily entry for this meal/food, while
-
     // keeping each day's actual/eaten values untouched.
-
     await widget.database.updateDietPlanForFood(
       userId: 'user1',
-
       meal: widget.entry.meal,
-
       foodName: widget.entry.foodName,
-
       plannedQuantity: quantity,
-
       quantityUnit: unit,
-
       plannedCalories: calories,
     );
 
     // Also update the weekly plan item when a weekly plan exists.
-
     await widget.database.updateWeeklyDietItemForDay(
       userId: 'user1',
-
       dayOfWeek: widget.dayOfWeek,
-
       meal: widget.entry.meal,
-
       foodName: widget.entry.foodName,
-
       quantity: quantity,
-
       quantityUnit: unit,
-
       calories: calories,
     );
 
     if (!mounted) return;
-
     Navigator.pop(context, true);
   }
 
@@ -1878,79 +1502,56 @@ class _EditDietPlanDialogState extends State<EditDietPlanDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppTheme.surface,
-
       title: Text('Edit for Diet — ${widget.entry.foodName}'),
-
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-
           children: [
             const Align(
               alignment: Alignment.centerLeft,
-
               child: Text(
                 'This changes the planned value, not today\'s eaten record.',
-
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
-
             const SizedBox(height: 16),
-
             TextField(
               controller: _quantityController,
-
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-
               decoration: const InputDecoration(labelText: 'Planned quantity'),
             ),
-
             const SizedBox(height: 12),
-
             TextField(
               controller: _unitController,
-
               decoration: const InputDecoration(labelText: 'Unit / serving'),
             ),
-
             const SizedBox(height: 12),
-
             TextField(
               controller: _caloriesController,
-
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-
               decoration: const InputDecoration(
                 labelText: 'Planned calories',
-
                 suffixText: 'kcal',
               ),
             ),
           ],
         ),
       ),
-
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context, false),
-
           child: const Text('Cancel'),
         ),
-
         FilledButton(
           onPressed: _saving ? null : _save,
-
           child: _saving
               ? const SizedBox(
                   width: 18,
-
                   height: 18,
-
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Text('Save'),
@@ -1961,21 +1562,16 @@ class _EditDietPlanDialogState extends State<EditDietPlanDialog> {
 }
 
 // ================================================================
-
 // EXTRA CALORIES DIALOG
-
 // ================================================================
 
 class AddExtraCaloriesDialog extends StatefulWidget {
   final AppDatabase database;
-
   final DateTime date;
 
   const AddExtraCaloriesDialog({
     super.key,
-
     required this.database,
-
     required this.date,
   });
 
@@ -1985,17 +1581,13 @@ class AddExtraCaloriesDialog extends StatefulWidget {
 
 class _AddExtraCaloriesDialogState extends State<AddExtraCaloriesDialog> {
   final _caloriesController = TextEditingController();
-
   final _descriptionController = TextEditingController();
-
   bool _saving = false;
 
   @override
   void dispose() {
     _caloriesController.dispose();
-
     _descriptionController.dispose();
-
     super.dispose();
   }
 
@@ -2006,7 +1598,6 @@ class _AddExtraCaloriesDialogState extends State<AddExtraCaloriesDialog> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Enter valid calories')));
-
       return;
     }
 
@@ -2016,16 +1607,12 @@ class _AddExtraCaloriesDialogState extends State<AddExtraCaloriesDialog> {
 
     await widget.database.saveExtraCalories(
       userId: 'user1',
-
       date: widget.date,
-
       calories: calories,
-
       description: _descriptionController.text.trim(),
     );
 
     if (!mounted) return;
-
     Navigator.pop(context, true);
   }
 
@@ -2033,55 +1620,39 @@ class _AddExtraCaloriesDialogState extends State<AddExtraCaloriesDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppTheme.surface,
-
       title: const Text('Add Extra Calories'),
-
       content: Column(
         mainAxisSize: MainAxisSize.min,
-
         children: [
           TextField(
             controller: _caloriesController,
-
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-
             decoration: const InputDecoration(
               labelText: 'Calories',
-
               hintText: 'Example: 200',
             ),
           ),
-
           const SizedBox(height: 12),
-
           TextField(
             controller: _descriptionController,
-
             decoration: const InputDecoration(
               labelText: 'Description',
-
               hintText: 'Example: Chocolate',
             ),
           ),
         ],
       ),
-
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context),
-
           child: const Text('Cancel'),
         ),
-
         FilledButton(
           onPressed: _saving ? null : _save,
-
           child: _saving
               ? const SizedBox(
                   width: 18,
-
                   height: 18,
-
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Text('Save'),
