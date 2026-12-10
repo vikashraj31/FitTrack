@@ -23,198 +23,280 @@ class _DietScreenState extends State<DietScreen> {
 
   static const List<String> _meals = [
     'Breakfast',
-    'Mid-morning',
     'Lunch',
-    'Afternoon',
     'Post-workout',
-    'Snack',
-    'Evening',
     'Dinner',
-    'Night',
   ];
 
   static const String _newPlanMarker =
-      '__FITTRACK_FINAL_DIET_NO_EVENING_SNACKS_V8__';
+      '__FITTRACK_LEAN_GAIN_DIET_2700_V10__';
 
   // The replacement plan starts on 5 December 2026. Dates before this remain historical.
   static final DateTime _dietStartDate = DateTime(2026, 12, 5);
 
-  // Final adjusted daily calorie totals; evening mess snacks remain excluded.
+  // Updated 7-day Lean Gain daily calorie targets (~2,712 kcal/day average).
   static const Map<int, double> _dailyTargets = {
-    DateTime.monday: 2399,
-    DateTime.tuesday: 2402,
-    DateTime.wednesday: 2400,
-    DateTime.thursday: 2400,
-    DateTime.friday: 2401,
-    DateTime.saturday: 2401,
-    DateTime.sunday: 2400,
+    DateTime.monday: 2710,
+    DateTime.tuesday: 2700,
+    DateTime.wednesday: 2704,
+    DateTime.thursday: 2718,
+    DateTime.friday: 2711,
+    DateTime.saturday: 2733,
+    DateTime.sunday: 2707,
   };
 
-  // Final 7-day plan. Existing rice portions are increased to bring each day near 2,400 kcal.
-  // Mess chicken is mixed bone-in/bone-out; the listed meat weight is an estimate.
+  // Updated 7-day Lean Gain Diet Plan.
   static const Map<int, List<_NewDietItem>> _newWeeklyPlan = {
     DateTime.monday: [
       _NewDietItem('Breakfast', 'Mess: Cornflakes', 40, 'g', 150),
       _NewDietItem('Breakfast', 'Mess: Milk', 250, 'ml', 150),
-      _NewDietItem('Breakfast', 'Mess: Bananas (2 medium)', 160, 'g', 150),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-      _NewDietItem('Lunch', 'Mess: Steamed Rice', 240, 'g cooked', 312),
-      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Lunch', 'Mess: Mix Dal Tadka', 225, 'g', 210),
-      _NewDietItem('Lunch', 'Mess: Aloo Bhujia', 60, 'g', 100),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
-      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Dinner', 'Mess: Dal', 300, 'g', 260),
-      _NewDietItem('Dinner', 'Mess: Mix Bhaji', 100, 'g', 110),
-    ],
-    DateTime.tuesday: [
-      _NewDietItem('Breakfast', 'Mess: Bread', 100, 'g (4 slices)', 250),
-      _NewDietItem('Breakfast', 'Mess: Butter', 5, 'g', 35),
-      _NewDietItem('Breakfast', 'Mess: Coffee', 150, 'ml', 60),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-      _NewDietItem('Lunch', 'Mess: Steamed Rice', 240, 'g cooked', 312),
-      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Breakfast', 'Mess: Banana', 1, 'piece (80 g)', 75),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Lunch', 'Mess: Roti', 4, 'pieces (140 g)', 400),
+      _NewDietItem('Lunch', 'Mess: Rajma', 2, 'katori (300 g)', 360),
       _NewDietItem(
         'Lunch',
-        'Mess: Soya Bean Aloo Curry (extra soya chunks)',
-        180,
-        'g',
-        240,
+        'Mess: Roasted Papad & Mix Boiled Veg',
+        1,
+        'papad (15 g) + 100 g veg',
+        95,
       ),
-      _NewDietItem('Lunch', 'Mess: Dal', 150, 'g', 135),
-      _NewDietItem('Lunch', 'Mess: Curd', 100, 'g', 65),
-      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
-      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Dinner', 'Mess: Steamed Rice', 75, 'g', 98),
-      _NewDietItem('Dinner', 'Mess: Chole with Paneer', 200, 'g', 250),
-      _NewDietItem('Dinner', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-    ],
-    DateTime.wednesday: [
-      _NewDietItem('Breakfast', 'Mess: Bread', 100, 'g (4 slices)', 250),
-      _NewDietItem('Breakfast', 'Mess: Butter', 5, 'g', 35),
-      _NewDietItem('Breakfast', 'Mess: Boiled Eggs', 2, 'eggs', 144),
-      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 2, 'eggs', 144),
-      _NewDietItem('Lunch', 'Mess: Steamed Rice', 225, 'g cooked', 293),
-      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
       _NewDietItem(
-        'Lunch',
-        'Mess: Mustard Fish Curry (no-peti)',
-        140,
-        'g drained fish / 2 pieces',
-        250,
+        'Post-workout',
+        'Personal: Whey Protein',
+        1,
+        'scoop (33 g in water)',
+        130,
       ),
-      _NewDietItem('Lunch', 'Mess: Dal', 150, 'g', 135),
-      _NewDietItem('Lunch', 'Mess: Salad', 50, 'g', 20),
-      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
       _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Dinner', 'Mess: Jeera Rice', 80, 'g', 120),
+      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
+      _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
       _NewDietItem(
         'Dinner',
-        'Mess: Chicken Kasa',
-        4,
-        'mixed pieces (~160 g drained meat)',
-        290,
+        'Mess: Green Peas Paneer Butter Gravy',
+        1.5,
+        'katori (180 g)',
+        340,
       ),
-      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'eggs', 144),
+      _NewDietItem('Dinner', 'Mess: Mix Bhaji', 0.5, 'katori (50 g)', 45),
     ],
-    DateTime.thursday: [
-      _NewDietItem('Breakfast', 'Mess: Bread', 100, 'g (4 slices)', 250),
-      _NewDietItem('Breakfast', 'Mess: Butter', 5, 'g', 35),
-      _NewDietItem('Breakfast', 'Mess: Ghugni', 75, 'g', 110),
+    DateTime.tuesday: [
+      _NewDietItem('Breakfast', 'Mess: Bread', 4, 'slices (100 g)', 250),
+      _NewDietItem(
+        'Breakfast',
+        'Mess: Butter & Jam',
+        1,
+        'piece butter (5 g) + 1 tbsp jam (15 g)',
+        75,
+      ),
       _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-      _NewDietItem('Lunch', 'Mess: Steamed Rice', 190, 'g cooked', 253),
-      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Lunch', 'Mess: Dal', 150, 'g', 135),
-      _NewDietItem('Lunch', 'Mess: Besan Sabji', 120, 'g', 160),
-      _NewDietItem('Lunch', 'Mess: Dahi', 100, 'g', 65),
-      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
-      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Dinner', 'Mess: Dal Fry', 150, 'g', 145),
-      _NewDietItem('Dinner', 'Mess: Paneer Bhurji', 120, 'g', 240),
-      _NewDietItem('Dinner', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-    ],
-    DateTime.friday: [
-      _NewDietItem('Breakfast', 'Mess: Bread', 100, 'g (4 slices)', 250),
-      _NewDietItem('Breakfast', 'Mess: Butter', 5, 'g', 35),
-      _NewDietItem('Breakfast', 'Mess: Boiled Eggs', 2, 'eggs', 144),
-      _NewDietItem('Breakfast', 'Mess: Coffee', 150, 'ml', 60),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 2, 'eggs', 144),
-      _NewDietItem('Lunch', 'Mess: Steamed Rice', 222, 'g cooked', 289),
-      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
       _NewDietItem(
         'Lunch',
-        'Mess: Mustard Fish Curry',
-        140,
-        'g drained fish / 2 pieces',
-        250,
+        'Mess: Egg Curry',
+        2,
+        'mess eggs + generous gravy (~180 g)',
+        240,
       ),
-      _NewDietItem('Lunch', 'Mess: Dal', 150, 'g', 135),
-      _NewDietItem('Lunch', 'Mess: Roasted Papad', 15, 'g / 1 piece', 45),
-      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem(
+        'Post-workout',
+        'Personal: Whey Protein',
+        1,
+        'scoop (33 g in water)',
+        130,
+      ),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
+      _NewDietItem('Dinner', 'Mess: Dal Fry', 1, 'katori (150 g)', 145),
+      _NewDietItem(
+        'Dinner',
+        'Mess: Soya Chilli (extra soya chunks)',
+        2.5,
+        'katori (300 g)',
+        410,
+      ),
+      _NewDietItem(
+        'Dinner',
+        'Mess: Mix Boiled Veg & Green Chutney',
+        100,
+        'g veg + 20 g chutney',
+        70,
+      ),
+      _NewDietItem('Dinner', 'Personal: Boiled Egg', 1, 'piece (50 g)', 72),
+    ],
+    DateTime.wednesday: [
+      _NewDietItem('Breakfast', 'Mess: Bread', 4, 'slices (100 g)', 250),
+      _NewDietItem(
+        'Breakfast',
+        'Mess: Butter & Jam',
+        1,
+        'piece butter (5 g) + 1 tbsp jam (15 g)',
+        75,
+      ),
+      _NewDietItem('Breakfast', 'Mess: Boiled Egg', 1, 'piece (50 g)', 72),
+      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
+      _NewDietItem(
+        'Lunch',
+        'Mess: Fish Curry',
+        2,
+        'pieces + mustard gravy (~180 g)',
+        290,
+      ),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem(
+        'Post-workout',
+        'Personal: Whey Protein',
+        1,
+        'scoop (33 g in water)',
+        130,
+      ),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
+      _NewDietItem('Dinner', 'Mess: Jeera Rice', 0.75, 'katori (120 g)', 180),
+      _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
+      _NewDietItem(
+        'Dinner',
+        'Mess: Chicken Curry',
+        4,
+        'pieces drained (~160 g meat)',
+        290,
+      ),
+      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+    ],
+    DateTime.thursday: [
+      _NewDietItem('Breakfast', 'Mess: Cornflakes', 50, 'g', 188),
+      _NewDietItem('Breakfast', 'Mess: Milk', 250, 'ml', 150),
+      _NewDietItem('Breakfast', 'Mess: Banana', 1, 'piece (80 g)', 75),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Lunch', 'Mess: Roti', 4, 'pieces (140 g)', 400),
+      _NewDietItem('Lunch', 'Mess: Alu Pakudi Curry', 2.5, 'katori (300 g)', 430),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem(
+        'Post-workout',
+        'Personal: Whey Protein',
+        1,
+        'scoop (33 g in water)',
+        130,
+      ),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
+      _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
+      _NewDietItem(
+        'Dinner',
+        'Mess: Alu Matar Corn Gravy',
+        2,
+        'katori (260 g)',
+        290,
+      ),
+      _NewDietItem('Dinner', 'Mess: Alu Bhaja', 0.5, 'katori (50 g)', 90),
+    ],
+    DateTime.friday: [
+      _NewDietItem('Breakfast', 'Mess: Bread', 4, 'slices (100 g)', 250),
+      _NewDietItem(
+        'Breakfast',
+        'Mess: Butter & Jam',
+        1,
+        'piece butter (5 g) + 1 tbsp jam (15 g)',
+        75,
+      ),
+      _NewDietItem('Breakfast', 'Mess: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
+      _NewDietItem(
+        'Lunch',
+        'Mess: Fish Besar',
+        2,
+        'pieces + mustard gravy (~180 g)',
+        295,
+      ),
+      _NewDietItem('Lunch', 'Mess: Green Salad Mix', 80, 'g', 25),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem(
+        'Post-workout',
+        'Personal: Whey Protein',
+        1,
+        'scoop (33 g in water)',
+        130,
+      ),
       _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
       _NewDietItem(
         'Dinner',
         'Mess: Chicken Biryani',
-        260,
-        'g rice + 4 mixed chicken pieces (~150 g meat)',
-        520,
+        3.5,
+        'level katori (~440 g rice + 4 chicken pieces / ~150 g meat)',
+        810,
       ),
-      _NewDietItem('Dinner', 'Mess: Raita', 100, 'g', 60),
-      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'eggs', 144),
+      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
     ],
     DateTime.saturday: [
-      _NewDietItem('Breakfast', 'Mess: Cornflakes', 40, 'g', 150),
-      _NewDietItem('Breakfast', 'Mess: Milk', 200, 'ml', 120),
-      _NewDietItem('Breakfast', 'Mess: Bananas (2 medium)', 160, 'g', 150),
-      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-      _NewDietItem('Lunch', 'Mess: Steamed Rice', 222, 'g cooked', 289),
-      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Lunch', 'Mess: Kala Chana', 130, 'g', 170),
-      _NewDietItem('Lunch', 'Mess: Dal & Dahi Kadhi', 150, 'g combined', 130),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
-      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Dinner', 'Mess: Dal Fry', 75, 'g', 75),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem(
+        'Breakfast',
+        'Personal: Whey Protein',
+        1,
+        'scoop (33 g in water)',
+        130,
+      ),
+      _NewDietItem('Breakfast', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 0.75, 'katori (110 g)', 143),
+      _NewDietItem('Lunch', 'Mess: Channa Dal', 1, 'katori (150 g)', 140),
+      _NewDietItem('Lunch', 'Mess: Dahi Kadi', 1, 'katori (150 g)', 110),
+      _NewDietItem('Lunch', 'Mess: Kala Chana Curry', 2.5, 'katori (325 g)', 425),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
+      _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
       _NewDietItem(
         'Dinner',
         'Mess: Chicken Mughlai',
         4,
-        'mixed pieces (~160 g drained meat)',
-        310,
+        'pieces drained (~160 g meat)',
+        320,
       ),
+      _NewDietItem('Dinner', 'Personal: Boiled Egg', 1, 'piece (50 g)', 72),
     ],
     DateTime.sunday: [
-      _NewDietItem('Breakfast', 'Mess: Dosa', 160, 'g (2 medium)', 280),
-      _NewDietItem('Breakfast', 'Mess: Sambar', 225, 'g', 120),
-      _NewDietItem('Breakfast', 'Mess: Badam Chutney', 15, 'g / 1 tbsp', 45),
-      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs (3 whole)', 3, 'eggs', 216),
-      _NewDietItem('Lunch', 'Mess: Green Pea Pulao', 150, 'g', 220),
-      _NewDietItem('Lunch', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Lunch', 'Mess: Egg Curry', 2, 'mess eggs with light gravy', 190),
-      _NewDietItem('Lunch', 'Mess: Dal Fry', 150, 'g', 145),
-      _NewDietItem('Lunch', 'Personal: Boiled Egg', 1, 'egg', 72),
-      _NewDietItem('Post-workout', 'Personal: Whey Protein', 33, 'g scoop', 125),
-      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Dinner', 'Mess: Roti', 2, 'medium rotis (70 g)', 200),
-      _NewDietItem('Dinner', 'Mess: Steamed Rice', 97, 'g cooked', 127),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem(
+        'Breakfast',
+        'Personal: Whey Protein',
+        1,
+        'scoop (33 g in water)',
+        130,
+      ),
+      _NewDietItem('Breakfast', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Lunch', 'Mess: Roti', 4, 'pieces (140 g)', 400),
+      _NewDietItem('Lunch', 'Mess: Green Peas Pulao', 2, 'katori (300 g)', 440),
+      _NewDietItem('Lunch', 'Mess: Dal Fry', 1, 'katori (150 g)', 145),
+      _NewDietItem(
+        'Lunch',
+        'Mess: Egg Curry',
+        2,
+        'mess eggs + gravy (~160 g)',
+        225,
+      ),
+      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
+      _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
       _NewDietItem(
         'Dinner',
-        'Mess: Chilli Chicken / Chicken Curry',
+        'Mess: Chicken Butter Masala',
         4,
-        'mixed pieces (~160 g drained meat)',
-        300,
+        'pieces drained (~160 g meat)',
+        330,
       ),
-      _NewDietItem('Dinner', 'Mess: Dal & Mix Bhaji', 130, 'g combined', 110),
+      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
     ],
   };
 
@@ -316,8 +398,8 @@ class _DietScreenState extends State<DietScreen> {
       date: _selectedDate,
     );
 
-    // V8 is a one-time full cleanup of all old diet entries on this date.
-    // Once V8 is present, this date will never be overwritten again.
+    // V10 is a one-time full replacement of all previous diet entries on this date.
+    // Once V10 is present, this date will never be overwritten again.
     if (existing.any((entry) => entry.foodName == _newPlanMarker)) return;
 
     final validPlanKeys = plan
@@ -326,7 +408,7 @@ class _DietScreenState extends State<DietScreen> {
     final keptEatenKeys = <String>{};
 
     // Remove all old markers, all uneaten items, and any item not belonging
-    // to the final 7-day plan so no duplicate old diet items remain.
+    // to the new 7-day plan so no duplicate old diet items remain.
     for (final entry in existing) {
       final key = _planKey(entry.meal, entry.foodName);
       final isMetaOrMarker =
@@ -342,7 +424,7 @@ class _DietScreenState extends State<DietScreen> {
       }
     }
 
-    // Insert only the final plan items that are not already marked eaten.
+    // Insert only the new plan items that are not already marked eaten.
     for (final item in plan) {
       final key = _planKey(item.meal, item.foodName);
       if (keptEatenKeys.contains(key)) continue;
@@ -361,7 +443,7 @@ class _DietScreenState extends State<DietScreen> {
       );
     }
 
-    // V8 marker makes the replacement idempotent for this user/date.
+    // V10 marker makes the replacement idempotent for this user/date.
     await _database.saveDietEntry(
       userId: 'user1',
       date: _selectedDate,
