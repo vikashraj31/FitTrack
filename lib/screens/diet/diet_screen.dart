@@ -29,39 +29,32 @@ class _DietScreenState extends State<DietScreen> {
   ];
 
   static const String _newPlanMarker =
-      '__FITTRACK_LEAN_GAIN_DIET_2700_V10__';
+      '__FITTRACK_LEAN_GAIN_DIET_2742_V11__';
 
-  // The replacement plan starts on 5 December 2026. Dates before this remain historical.
-  static final DateTime _dietStartDate = DateTime(2026, 12, 5);
+  // The replacement plan starts on 16 December 2026. Dates before this remain historical.
+  static final DateTime _dietStartDate = DateTime(2026, 12, 16);
 
-  // Updated 7-day Lean Gain daily calorie targets (~2,712 kcal/day average).
+  // Updated 7-day Lean Gain daily calorie targets (~2,742 kcal/day average).
   static const Map<int, double> _dailyTargets = {
-    DateTime.monday: 2710,
-    DateTime.tuesday: 2700,
-    DateTime.wednesday: 2704,
-    DateTime.thursday: 2718,
-    DateTime.friday: 2711,
-    DateTime.saturday: 2733,
-    DateTime.sunday: 2707,
+    DateTime.monday: 2727,
+    DateTime.tuesday: 2751,
+    DateTime.wednesday: 2697,
+    DateTime.thursday: 2752,
+    DateTime.friday: 2767,
+    DateTime.saturday: 2746,
+    DateTime.sunday: 2755,
   };
 
   // Updated 7-day Lean Gain Diet Plan.
   static const Map<int, List<_NewDietItem>> _newWeeklyPlan = {
     DateTime.monday: [
-      _NewDietItem('Breakfast', 'Mess: Cornflakes', 40, 'g', 150),
-      _NewDietItem('Breakfast', 'Mess: Milk', 250, 'ml', 150),
+      _NewDietItem('Breakfast', 'Mess: Cornflakes', 65, 'g', 244),
+      _NewDietItem('Breakfast', 'Mess: Milk', 100, 'ml', 60),
       _NewDietItem('Breakfast', 'Mess: Banana', 1, 'piece (80 g)', 75),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 5, 'pieces (250 g)', 360),
       _NewDietItem('Lunch', 'Mess: Roti', 4, 'pieces (140 g)', 400),
-      _NewDietItem('Lunch', 'Mess: Rajma', 2, 'katori (300 g)', 360),
-      _NewDietItem(
-        'Lunch',
-        'Mess: Roasted Papad & Mix Boiled Veg',
-        1,
-        'papad (15 g) + 100 g veg',
-        95,
-      ),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Lunch', 'Mess: Rajma', 2.5, 'katori (375 g)', 450),
       _NewDietItem(
         'Post-workout',
         'Personal: Whey Protein',
@@ -70,17 +63,17 @@ class _DietScreenState extends State<DietScreen> {
         130,
       ),
       _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
+      _NewDietItem('Dinner', 'Mess: Roti', 4, 'pieces (140 g)', 400),
       _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
-      _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
+      _NewDietItem('Dinner', 'Mess: Dal', 1.5, 'katori (225 g)', 205),
       _NewDietItem(
         'Dinner',
-        'Mess: Green Peas Paneer Butter Gravy',
+        'Mess: Dry Veg Manchurian',
         1.5,
         'katori (180 g)',
-        340,
+        240,
       ),
-      _NewDietItem('Dinner', 'Mess: Mix Bhaji', 0.5, 'katori (50 g)', 45),
+      _NewDietItem('Dinner', 'Mess: Green Chutney', 20, 'g', 15),
     ],
     DateTime.tuesday: [
       _NewDietItem('Breakfast', 'Mess: Bread', 4, 'slices (100 g)', 250),
@@ -92,16 +85,18 @@ class _DietScreenState extends State<DietScreen> {
         75,
       ),
       _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
-      _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 5, 'pieces (250 g)', 360),
+      _NewDietItem('Lunch', 'Mess: Roti', 4, 'pieces (140 g)', 400),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
+      _NewDietItem('Lunch', 'Mess: Dal', 1.5, 'katori (225 g)', 205),
       _NewDietItem(
         'Lunch',
         'Mess: Egg Curry',
         2,
-        'mess eggs + generous gravy (~180 g)',
-        240,
+        'mess eggs + gravy (~160 g)',
+        225,
       ),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Lunch', 'Mess: Plain Curd', 1, 'katori (120 g)', 75),
       _NewDietItem(
         'Post-workout',
         'Personal: Whey Protein',
@@ -115,19 +110,11 @@ class _DietScreenState extends State<DietScreen> {
       _NewDietItem('Dinner', 'Mess: Dal Fry', 1, 'katori (150 g)', 145),
       _NewDietItem(
         'Dinner',
-        'Mess: Soya Chilli (extra soya chunks)',
-        2.5,
-        'katori (300 g)',
-        410,
+        'Mess: Green Peas Paneer',
+        1.5,
+        'katori (180 g)',
+        340,
       ),
-      _NewDietItem(
-        'Dinner',
-        'Mess: Mix Boiled Veg & Green Chutney',
-        100,
-        'g veg + 20 g chutney',
-        70,
-      ),
-      _NewDietItem('Dinner', 'Personal: Boiled Egg', 1, 'piece (50 g)', 72),
     ],
     DateTime.wednesday: [
       _NewDietItem('Breakfast', 'Mess: Bread', 4, 'slices (100 g)', 250),
@@ -140,7 +127,7 @@ class _DietScreenState extends State<DietScreen> {
       ),
       _NewDietItem('Breakfast', 'Mess: Boiled Egg', 1, 'piece (50 g)', 72),
       _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 5, 'pieces (250 g)', 360),
       _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
       _NewDietItem(
         'Lunch',
@@ -149,7 +136,7 @@ class _DietScreenState extends State<DietScreen> {
         'pieces + mustard gravy (~180 g)',
         290,
       ),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Lunch', 'Mess: Salad', 80, 'g', 25),
       _NewDietItem(
         'Post-workout',
         'Personal: Whey Protein',
@@ -158,8 +145,8 @@ class _DietScreenState extends State<DietScreen> {
         130,
       ),
       _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
-      _NewDietItem('Dinner', 'Mess: Jeera Rice', 0.75, 'katori (120 g)', 180),
+      _NewDietItem('Dinner', 'Mess: Roti', 4, 'pieces (140 g)', 400),
+      _NewDietItem('Dinner', 'Mess: Jeera Rice', 0.5, 'katori (80 g)', 120),
       _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
       _NewDietItem(
         'Dinner',
@@ -168,16 +155,15 @@ class _DietScreenState extends State<DietScreen> {
         'pieces drained (~160 g meat)',
         290,
       ),
-      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
     ],
     DateTime.thursday: [
-      _NewDietItem('Breakfast', 'Mess: Cornflakes', 50, 'g', 188),
-      _NewDietItem('Breakfast', 'Mess: Milk', 250, 'ml', 150),
+      _NewDietItem('Breakfast', 'Mess: Cornflakes', 65, 'g', 244),
+      _NewDietItem('Breakfast', 'Mess: Milk', 100, 'ml', 60),
       _NewDietItem('Breakfast', 'Mess: Banana', 1, 'piece (80 g)', 75),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 5, 'pieces (250 g)', 360),
       _NewDietItem('Lunch', 'Mess: Roti', 4, 'pieces (140 g)', 400),
-      _NewDietItem('Lunch', 'Mess: Alu Pakudi Curry', 2.5, 'katori (300 g)', 430),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Lunch', 'Mess: Alu Pakudi Curry', 3, 'katori (360 g)', 515),
       _NewDietItem(
         'Post-workout',
         'Personal: Whey Protein',
@@ -187,16 +173,9 @@ class _DietScreenState extends State<DietScreen> {
       ),
       _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
       _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
-      _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
-      _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
-      _NewDietItem(
-        'Dinner',
-        'Mess: Alu Matar Corn Gravy',
-        2,
-        'katori (260 g)',
-        290,
-      ),
-      _NewDietItem('Dinner', 'Mess: Alu Bhaja', 0.5, 'katori (50 g)', 90),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.75, 'katori (110 g)', 143),
+      _NewDietItem('Dinner', 'Mess: Dal', 1.5, 'katori (225 g)', 205),
+      _NewDietItem('Dinner', 'Mess: Veg Tadka', 1.5, 'katori (225 g)', 270),
     ],
     DateTime.friday: [
       _NewDietItem('Breakfast', 'Mess: Bread', 4, 'slices (100 g)', 250),
@@ -208,9 +187,11 @@ class _DietScreenState extends State<DietScreen> {
         75,
       ),
       _NewDietItem('Breakfast', 'Mess: Boiled Eggs', 2, 'pieces (100 g)', 144),
-      _NewDietItem('Breakfast', 'Mess: Tea', 150, 'ml', 50),
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Breakfast', 'Mess: Coffee', 150, 'ml', 60),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 5, 'pieces (250 g)', 360),
       _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 0.75, 'katori (110 g)', 143),
+      _NewDietItem('Lunch', 'Mess: Dal', 1.5, 'katori (225 g)', 205),
       _NewDietItem(
         'Lunch',
         'Mess: Fish Besar',
@@ -218,8 +199,7 @@ class _DietScreenState extends State<DietScreen> {
         'pieces + mustard gravy (~180 g)',
         295,
       ),
-      _NewDietItem('Lunch', 'Mess: Green Salad Mix', 80, 'g', 25),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
+      _NewDietItem('Lunch', 'Mess: Green Salad', 80, 'g', 25),
       _NewDietItem(
         'Post-workout',
         'Personal: Whey Protein',
@@ -231,29 +211,27 @@ class _DietScreenState extends State<DietScreen> {
       _NewDietItem(
         'Dinner',
         'Mess: Chicken Biryani',
-        3.5,
-        'level katori (~440 g rice + 4 chicken pieces / ~150 g meat)',
-        810,
+        1,
+        'serving (200 g rice + 4 chicken pieces / ~150 g meat)',
+        580,
       ),
-      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
     ],
     DateTime.saturday: [
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 5, 'pieces (250 g)', 360),
+      _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
+      _NewDietItem('Lunch', 'Mess: Steamed Rice', 0.75, 'katori (110 g)', 143),
+      _NewDietItem('Lunch', 'Mess: Channa Dal', 1.5, 'katori (225 g)', 210),
+      _NewDietItem('Lunch', 'Mess: Dahi Kadi', 1, 'katori (150 g)', 110),
+      _NewDietItem('Lunch', 'Mess: Kala Chana Curry', 2, 'katori (260 g)', 340),
       _NewDietItem(
-        'Breakfast',
+        'Post-workout',
         'Personal: Whey Protein',
         1,
         'scoop (33 g in water)',
         130,
       ),
-      _NewDietItem('Breakfast', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Lunch', 'Mess: Roti', 5, 'pieces (175 g)', 500),
-      _NewDietItem('Lunch', 'Mess: Steamed Rice', 0.75, 'katori (110 g)', 143),
-      _NewDietItem('Lunch', 'Mess: Channa Dal', 1, 'katori (150 g)', 140),
-      _NewDietItem('Lunch', 'Mess: Dahi Kadi', 1, 'katori (150 g)', 110),
-      _NewDietItem('Lunch', 'Mess: Kala Chana Curry', 2.5, 'katori (325 g)', 425),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
-      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 4, 'pieces (140 g)', 400),
       _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
       _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
       _NewDietItem(
@@ -263,21 +241,25 @@ class _DietScreenState extends State<DietScreen> {
         'pieces drained (~160 g meat)',
         320,
       ),
-      _NewDietItem('Dinner', 'Personal: Boiled Egg', 1, 'piece (50 g)', 72),
     ],
     DateTime.sunday: [
-      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 3, 'pieces (150 g)', 216),
+      _NewDietItem('Breakfast', 'Mess: Masala Dosa', 2, 'medium (200 g)', 340),
       _NewDietItem(
         'Breakfast',
-        'Personal: Whey Protein',
+        'Mess: Sambar & Chutney',
         1,
-        'scoop (33 g in water)',
-        130,
+        'katori sambar (150 g) + 1 tbsp chutney (15 g)',
+        125,
       ),
-      _NewDietItem('Breakfast', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
-      _NewDietItem('Lunch', 'Mess: Roti', 4, 'pieces (140 g)', 400),
-      _NewDietItem('Lunch', 'Mess: Green Peas Pulao', 2, 'katori (300 g)', 440),
-      _NewDietItem('Lunch', 'Mess: Dal Fry', 1, 'katori (150 g)', 145),
+      _NewDietItem(
+        'Breakfast',
+        'Mess: Bread with Butter & Jam',
+        1,
+        'slice (25 g) + butter & jam',
+        95,
+      ),
+      _NewDietItem('Breakfast', 'Personal: Boiled Eggs', 5, 'pieces (250 g)', 360),
+      _NewDietItem('Lunch', 'Mess: Roti', 3, 'pieces (105 g)', 300),
       _NewDietItem(
         'Lunch',
         'Mess: Egg Curry',
@@ -285,18 +267,24 @@ class _DietScreenState extends State<DietScreen> {
         'mess eggs + gravy (~160 g)',
         225,
       ),
-      _NewDietItem('Lunch', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
-      _NewDietItem('Dinner', 'Mess: Roti', 3, 'pieces (105 g)', 300),
-      _NewDietItem('Dinner', 'Mess: Steamed Rice', 0.5, 'katori (75 g)', 98),
-      _NewDietItem('Dinner', 'Mess: Dal', 1, 'katori (150 g)', 135),
+      _NewDietItem(
+        'Post-workout',
+        'Personal: Whey Protein',
+        1,
+        'scoop (33 g in water)',
+        130,
+      ),
+      _NewDietItem('Post-workout', 'Personal: Creatine', 5, 'g (3–5 g)', 0),
+      _NewDietItem('Dinner', 'Mess: Roti', 4, 'pieces (140 g)', 400),
+      _NewDietItem('Dinner', 'Mess: Steamed Rice', 1, 'katori (150 g)', 195),
+      _NewDietItem('Dinner', 'Mess: Dal', 2, 'katori (300 g)', 270),
       _NewDietItem(
         'Dinner',
-        'Mess: Chicken Butter Masala',
+        'Mess: Chilli Chicken',
         4,
-        'pieces drained (~160 g meat)',
-        330,
+        'pieces drained (~160 g meat + light gravy)',
+        315,
       ),
-      _NewDietItem('Dinner', 'Personal: Boiled Eggs', 2, 'pieces (100 g)', 144),
     ],
   };
 
@@ -398,8 +386,8 @@ class _DietScreenState extends State<DietScreen> {
       date: _selectedDate,
     );
 
-    // V10 is a one-time full replacement of all previous diet entries on this date.
-    // Once V10 is present, this date will never be overwritten again.
+    // V11 is a one-time full replacement of all previous diet entries on this date.
+    // Once V11 is present, this date will never be overwritten again.
     if (existing.any((entry) => entry.foodName == _newPlanMarker)) return;
 
     final validPlanKeys = plan
@@ -443,7 +431,7 @@ class _DietScreenState extends State<DietScreen> {
       );
     }
 
-    // V10 marker makes the replacement idempotent for this user/date.
+    // V11 marker makes the replacement idempotent for this user/date.
     await _database.saveDietEntry(
       userId: 'user1',
       date: _selectedDate,
@@ -908,7 +896,7 @@ class _DietScreenState extends State<DietScreen> {
   }
 
   double get _plannedCalories {
-    return _dailyTargets[_selectedDate.weekday] ?? 2700;
+    return _dailyTargets[_selectedDate.weekday] ?? 2740;
   }
 
   double get _caloriePercentage {
