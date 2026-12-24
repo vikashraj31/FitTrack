@@ -8,6 +8,11 @@ import '../../services/prepared_workout_storage.dart';
 import '../../services/workout_day_status_storage.dart';
 import '../../utils/exercise_catalog.dart';
 
+typedef WorkoutSetEntry = Map<String, dynamic>;
+typedef WorkoutSetMap = Map<String, dynamic>;
+typedef PreparedSetsByExercise = Map<String, List<PreparedWorkoutSet>>;
+
+
 class PreparedWorkoutSet {
   final double weight;
   final int reps;
@@ -102,24 +107,14 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
             );
           }
         }
-        final refreshedEntries = await CopiedWorkoutHistoryStorage.loadDay(
+        await CopiedWorkoutHistoryStorage.loadDay(
           userId: 'user1',
           date: dayEntry.key,
         );
-        final hasUnperformed = refreshedEntries.values.any(
-          (entry) => !entry.performed,
+        await WorkoutDayStatusStorage.clearMissed(
+          userId: 'user1',
+          date: dayEntry.key,
         );
-        if (hasUnperformed) {
-          await WorkoutDayStatusStorage.markMissed(
-            userId: 'user1',
-            date: dayEntry.key,
-          );
-        } else {
-          await WorkoutDayStatusStorage.clearMissed(
-            userId: 'user1',
-            date: dayEntry.key,
-          );
-        }
       }
 
       // Compatibility with prepared-workout drafts created before copied
@@ -190,9 +185,6 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
         (name, _) => actualNames.contains(name.toLowerCase()),
       );
 
-      // The sidecar is the permanent copied-history record; this map is only
-      // the editable draft for today's not-yet-performed exercises. If the
-      // draft file was lost, rebuild it from the saved copy snapshot.
       for (final entry in copiedToday.entries) {
         if (entry.value.performed ||
             actualNames.contains(entry.key.toLowerCase())) {
@@ -370,8 +362,7 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
   }
 
   Future<void> _openExercise(String exerciseName) async {
-    final saved = await Navigator.push<bool>(
-      context,
+    final saved = await Navigator.push<PreparedSetsByExercise>(      context,
       MaterialPageRoute(
         builder: (_) => User1HomeExerciseDetailScreen(
           userId: 'user1',
@@ -382,7 +373,7 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
       ),
     );
 
-    if (saved == true) {
+    if (saved != null) {
       _pendingTodaySets.removeWhere(
         (name, _) => name.toLowerCase() == exerciseName.toLowerCase(),
       );
@@ -404,7 +395,7 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
   }
 
   Future<void> _savePendingTodaySets() async {
-    final serialized = <String, List<Map<String, dynamic>>>{};
+    final serialized = <String, List<WorkoutSetMap>>{};
 
     for (final entry in _pendingTodaySets.entries) {
       serialized[entry.key] = entry.value
@@ -422,8 +413,7 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
   }
 
   Future<void> _openCopyWorkout() async {
-    final result = await Navigator.push<Map<String, List<PreparedWorkoutSet>>>(
-      context,
+    final result = await Navigator.push<PreparedSetsByExercise>(      context,
       MaterialPageRoute(builder: (_) => const User1HomeCalendarScreen()),
     );
 
@@ -439,8 +429,7 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
   }
 
   Future<void> _openCalendar() async {
-    await Navigator.push(
-      context,
+    await Navigator.push<PreparedSetsByExercise>(      context,
       MaterialPageRoute(builder: (_) => const User1HomeCalendarScreen()),
     );
 
@@ -562,8 +551,7 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
 
     if (!mounted) return;
 
-    await Navigator.push(
-      context,
+    await Navigator.push<PreparedSetsByExercise>(      context,
       MaterialPageRoute(
         builder: (_) => User1HomeExerciseDetailScreen(
           userId: 'user1',
@@ -784,84 +772,19 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
     );
   }
 
-  Future<void> _reorderTodayExercises(int oldIndex, int newIndex) async {
-    final ordered = _todayExercises();
-
-    if (oldIndex < 0 || oldIndex >= ordered.length) return;
-    if (newIndex < 0 || newIndex >= ordered.length) return;
-    if (oldIndex == newIndex) return;
-
-    final moved = ordered.removeAt(oldIndex);
-    ordered.insert(newIndex, moved);
-
-    // Keep prepared (not-yet-saved) exercises in exactly the same visible
-    // order. Their map is rewritten so the order survives reload/restart.
-    final reorderedPending = <String, List<PreparedWorkoutSet>>{};
-    for (final name in ordered) {
-      for (final entry in _pendingTodaySets.entries) {
-        if (entry.key.toLowerCase() == name.toLowerCase()) {
-          reorderedPending[name] = List<PreparedWorkoutSet>.from(entry.value);
-          break;
-        }
-      }
-    }
-
-    for (final entry in _pendingTodaySets.entries) {
-      if (!reorderedPending.keys.any(
-        (name) => name.toLowerCase() == entry.key.toLowerCase(),
-      )) {
-        reorderedPending[entry.key] = List<PreparedWorkoutSet>.from(
-          entry.value,
-        );
-      }
-    }
-
-    setState(() {
-      _exerciseOrder = List<String>.from(ordered);
-      _pendingTodaySets = reorderedPending;
-    });
-
-    try {
-      await _savePendingTodaySets();
-      await _saveCurrentExerciseOrder(ordered);
-
-      // Persist the visible order for this specific day.
-      final orders = <String, int>{
-        for (int i = 0; i < ordered.length; i++) ordered[i]: i,
-      };
-
-      await _database.updateExerciseOrder(
-        userId: 'user1',
-        date: _dateOnly(DateTime.now()),
-        exerciseOrders: orders,
-      );
-
-      await _loadTodayWorkout();
-    } catch (e) {
-      debugPrint('Error saving user1 exercise order: $e');
-      _showMessage('Could not save exercise order.');
-    }
-  }
-
   Widget _todayExerciseList(List<String> exercises) {
-    return ReorderableListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: exercises.length,
-      onReorderItem: _reorderTodayExercises,
-      buildDefaultDragHandles: false,
-      itemBuilder: (_, index) {
-        final exercise = exercises[index];
-        return _exerciseCard(
-          exercise,
-          key: ValueKey('today-user1-${exercise.toLowerCase()}'),
-          index: index,
-        );
-      },
+    return Column(
+      children: [
+        for (var i = 0; i < exercises.length; i++)
+          _exerciseCard(
+            exercises[i],
+            key: ValueKey('today-user1-${exercises[i].toLowerCase()}'),
+          ),
+      ],
     );
   }
 
-  Widget _exerciseCard(String exerciseName, {Key? key, int? index}) {
+  Widget _exerciseCard(String exerciseName, {Key? key}) {
     final count = _setCountForExercise(exerciseName);
     final hasActualSets = _todaySets.any(
       (set) => set.exerciseName.toLowerCase() == exerciseName.toLowerCase(),
@@ -878,17 +801,19 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
     );
 
     final preference =
-        _exercisePreferences[ExercisePreferenceStorage.exerciseKey(exerciseName)];
+        _exercisePreferences[ExercisePreferenceStorage.exerciseKey(
+          exerciseName,
+        )];
     final targetText = preference?.isNotEmpty == true
         ? preference!
         : '$count ${count == 1 ? 'set' : 'sets'}';
     final subtitle = isCopiedButNotDone
         ? 'NO PERFORM YET • Copied history'
         : isPrepared
-            ? '$targetText • Prepared, not saved'
-            : hasActualSets && isAlsoDoneByOtherUser
-                ? '$targetText • User 2 also did this today'
-                : targetText;
+        ? '$targetText • Prepared, not saved'
+        : hasActualSets && isAlsoDoneByOtherUser
+        ? '$targetText • User 2 also did this today'
+        : targetText;
 
     return Container(
       key: key,
@@ -896,9 +821,7 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF1A2740),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.09),
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
@@ -914,38 +837,22 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
           padding: const EdgeInsets.only(top: 5),
           child: Text(
             subtitle,
-            style: const TextStyle(
-              color: Colors.white54,
-              fontSize: 12,
-            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
           ),
         ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (hasActualSets)
-              const Icon(
-                Icons.check_circle_outline,
-                color: Colors.white54,
-                size: 19,
-              )
-            else
-              const Icon(
-                Icons.radio_button_unchecked,
-                color: Colors.white38,
-                size: 19,
-              ),
-            if (index != null)
-              ReorderableDragStartListener(
-                index: index,
-                child: const Padding(
-                  padding: EdgeInsets.only(left: 6),
-                  child: Icon(Icons.drag_handle, color: Colors.white54),
+        trailing: Padding(
+          padding: const EdgeInsets.only(left: 2, right: 8),
+          child: hasActualSets
+              ? const Icon(
+                  Icons.check_circle,
+                  color: Colors.greenAccent,
+                  size: 24,
+                )
+              : const Icon(
+                  Icons.radio_button_unchecked,
+                  color: Colors.white38,
+                  size: 24,
                 ),
-              ),
-            const SizedBox(width: 2),
-            const Icon(Icons.chevron_right, color: Colors.white54),
-          ],
         ),
         onTap: () => _openExercise(exerciseName),
       ),
@@ -1057,7 +964,7 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
   }
 
   Future<void> _editExercisePreferences() async {
-    final exercises = _todayExercises();
+    final exercises = List<String>.from(_todayExercises());
     if (exercises.isEmpty) {
       _showMessage('Add or copy exercises before setting preferences.');
       return;
@@ -1079,119 +986,151 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
       backgroundColor: const Color(0xFF101C32),
       isScrollControlled: true,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-            ),
-            child: SizedBox(
-              height: MediaQuery.of(sheetContext).size.height * 0.78,
-              child: Column(
-                children: [
-                  const SizedBox(height: 16),
-                  Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'PREFERRED SETS & REPS',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Example: 3 × 8–10. Leave blank to show the saved set count.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      itemCount: exercises.length,
-                      itemBuilder: (_, index) {
-                        final exercise = exercises[index];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF17243A),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                exercise,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              TextField(
-                                controller: controllers[exercise],
-                                textCapitalization: TextCapitalization.none,
-                                style: const TextStyle(color: Colors.white),
-                                decoration: InputDecoration(
-                                  hintText: '3 × 8–10',
-                                  hintStyle: const TextStyle(
-                                    color: Colors.white30,
-                                  ),
-                                  labelText: 'Sets × rep range',
-                                  labelStyle: const TextStyle(
-                                    color: Colors.white54,
-                                  ),
-                                  filled: true,
-                                  fillColor: const Color(0xFF0B1628),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                    borderSide: BorderSide.none,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.pop(sheetContext, false),
-                            child: const Text('CANCEL'),
-                          ),
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+                ),
+                child: SizedBox(
+                  height: MediaQuery.of(sheetContext).size.height * 0.82,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 16),
+                      Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () => Navigator.pop(sheetContext, true),
-                            icon: const Icon(Icons.save_outlined),
-                            label: const Text('SAVE'),
-                          ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'PREFERENCES & ORDER',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                          'Set preferred sets × reps and drag the 2-line handle to reorder. Saved order stays for future copies.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white54, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ReorderableListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          buildDefaultDragHandles: false,
+                          itemCount: exercises.length,
+                          onReorderItem: (oldIndex, newIndex) {
+                            setModalState(() {
+                              final item = exercises.removeAt(oldIndex);
+                              exercises.insert(newIndex, item);
+                            });
+                          },
+                          itemBuilder: (_, index) {
+                            final exercise = exercises[index];
+                            return Container(
+                              key: ValueKey(
+                                'pref-order-${exercise.toLowerCase()}',
+                              ),
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF17243A),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${index + 1}. $exercise',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      ReorderableDragStartListener(
+                                        index: index,
+                                        child: const Padding(
+                                          padding: EdgeInsets.only(left: 8),
+                                          child: Icon(
+                                            Icons.drag_handle,
+                                            color: Colors.cyanAccent,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  TextField(
+                                    controller: controllers[exercise],
+                                    textCapitalization: TextCapitalization.none,
+                                    style: const TextStyle(color: Colors.white),
+                                    decoration: InputDecoration(
+                                      hintText: '3 × 8–10',
+                                      hintStyle: const TextStyle(
+                                        color: Colors.white30,
+                                      ),
+                                      labelText: 'Sets × rep range',
+                                      labelStyle: const TextStyle(
+                                        color: Colors.white54,
+                                      ),
+                                      filled: true,
+                                      fillColor: const Color(0xFF0B1628),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: BorderSide.none,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () =>
+                                    Navigator.pop(sheetContext, false),
+                                child: const Text('CANCEL'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: () =>
+                                    Navigator.pop(sheetContext, true),
+                                icon: const Icon(Icons.save_outlined),
+                                label: const Text('SAVE'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -1210,22 +1149,61 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
             preferences[key] = value;
           }
         }
+
         await ExercisePreferenceStorage.saveAll(
           userId: 'user1',
           preferences: preferences,
         );
+
+        final reorderedPending = <String, List<PreparedWorkoutSet>>{};
+        for (final name in exercises) {
+          for (final entry in _pendingTodaySets.entries) {
+            if (entry.key.toLowerCase() == name.toLowerCase()) {
+              reorderedPending[name] = List<PreparedWorkoutSet>.from(
+                entry.value,
+              );
+              break;
+            }
+          }
+        }
+        for (final entry in _pendingTodaySets.entries) {
+          if (!reorderedPending.keys.any(
+            (name) => name.toLowerCase() == entry.key.toLowerCase(),
+          )) {
+            reorderedPending[entry.key] = List<PreparedWorkoutSet>.from(
+              entry.value,
+            );
+          }
+        }
+
+        await _saveCurrentExerciseOrder(exercises);
+        await _database.updateExerciseOrder(
+          userId: 'user1',
+          date: _dateOnly(DateTime.now()),
+          exerciseOrders: <String, int>{
+            for (var i = 0; i < exercises.length; i++) exercises[i]: i,
+          },
+        );
+
         if (mounted) {
-          setState(() => _exercisePreferences = preferences);
-          _showMessage('Exercise preferences saved.');
+          setState(() {
+            _exercisePreferences = preferences;
+            _exerciseOrder = exercises;
+            _pendingTodaySets = reorderedPending;
+          });
+          await _savePendingTodaySets();
+          await _loadTodayWorkout();
+          if (mounted) {
+            _showMessage('Preferences & order saved.');
+          }
         }
       }
     } finally {
-  await Future<void>.delayed(const Duration(milliseconds: 400));
-
-  for (final controller in controllers.values) {
-    controller.dispose();
-  }
-}
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+    }
   }
 
   Widget _deleteTodayCard() {
@@ -1477,7 +1455,6 @@ class _User1HomeExerciseDetailScreenState
           exerciseName: widget.exerciseName,
         );
       }
-    
 
       final todaySets = sets
           .where(
@@ -1594,8 +1571,7 @@ class _User1HomeExerciseDetailScreenState
               height: 46,
               child: ElevatedButton.icon(
                 onPressed: () async {
-                  await Navigator.push(
-                    context,
+                  await Navigator.push<PreparedSetsByExercise>(                    context,
                     MaterialPageRoute(
                       builder: (_) => User1HomeExerciseDetailScreen(
                         userId: 'user2',
@@ -1678,24 +1654,24 @@ class _User1HomeExerciseDetailScreenState
   }
 
   void _removeSet(int index) {
-  if (_weightControllers.length <= 1) return;
-  if (index < 0 || index >= _weightControllers.length) return;
+    if (_weightControllers.length <= 1) return;
+    if (index < 0 || index >= _weightControllers.length) return;
 
-  late final TextEditingController weightController;
-  late final TextEditingController repsController;
+    late final TextEditingController weightController;
+    late final TextEditingController repsController;
 
-  setState(() {
-    weightController = _weightControllers.removeAt(index);
-    repsController = _repsControllers.removeAt(index);
-  });
+    setState(() {
+      weightController = _weightControllers.removeAt(index);
+      repsController = _repsControllers.removeAt(index);
+    });
 
-  // Dispose controllers only after the removed TextFields
-  // have been rebuilt out of the widget tree.
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    weightController.dispose();
-    repsController.dispose();
-  });
-}
+    // Dispose controllers only after the removed TextFields
+    // have been rebuilt out of the widget tree.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      weightController.dispose();
+      repsController.dispose();
+    });
+  }
 
   Future<void> _saveToday() async {
     if (_saving) return;
@@ -1706,7 +1682,7 @@ class _User1HomeExerciseDetailScreenState
 
     try {
       final today = _workoutDate;
-      final enteredSets = <Map<String, dynamic>>[];
+      final enteredSets = <WorkoutSetMap>[];
       for (var i = 0; i < _weightControllers.length; i++) {
         final weightText = _weightControllers[i].text.trim();
         final repsText = _repsControllers[i].text.trim();
@@ -1831,12 +1807,76 @@ class _User1HomeExerciseDetailScreenState
 
   Future<void> _deleteHistorySet(WorkoutSet set) async {
     try {
+      final setDate = _dateOnly(set.date);
+      final today = _dateOnly(DateTime.now());
+      final deletedSnapshot = <String, dynamic>{
+        'weight': set.weight,
+        'reps': set.reps,
+      };
+
       await _database.deleteSet(id: set.id, userId: widget.userId);
+
+      if (setDate == today) {
+        final remainingTodaySets = await _database.getSetsByDate(
+          userId: widget.userId,
+          date: today,
+        );
+        final stillHasTodaySet = remainingTodaySets.any(
+          (item) =>
+              item.exerciseName.toLowerCase() ==
+              widget.exerciseName.toLowerCase(),
+        );
+
+        if (!stillHasTodaySet) {
+          final existingPending = await PreparedWorkoutStorage.load(
+            userId: widget.userId,
+            date: today,
+          );
+          final pendingKey = existingPending.keys.firstWhere(
+            (k) => k.toLowerCase() == widget.exerciseName.toLowerCase(),
+            orElse: () => widget.exerciseName,
+          );
+          final currentList = List<Map<String, dynamic>>.from(
+            (existingPending[pendingKey] as List?) ?? const<Map<String, dynamic>>[],
+          );
+          currentList.insert(0, deletedSnapshot);
+          existingPending[pendingKey] = currentList;
+
+          await PreparedWorkoutStorage.save(
+            userId: widget.userId,
+            date: today,
+            sets: existingPending,
+          );
+
+          final copiedEntry = await CopiedWorkoutHistoryStorage.getEntry(
+            userId: widget.userId,
+            date: today,
+            exerciseName: widget.exerciseName,
+          );
+          if (copiedEntry != null) {
+            final fallbackSets = copiedEntry.sets.isNotEmpty
+                ? copiedEntry.sets
+                      .map(
+                        (s) => <String, dynamic>{
+                          'weight': s.weight,
+                          'reps': s.reps,
+                        },
+                      )
+                      .toList()
+                : currentList;
+            await CopiedWorkoutHistoryStorage.saveCopiedWorkout(
+              userId: widget.userId,
+              date: today,
+              exercises: {widget.exerciseName: fallbackSets},
+              performedExerciseNames: const <String>{},
+            );
+          }
+        }
+      }
 
       await _loadData();
 
       if (!mounted) return;
-
       _showMessage('Set deleted.');
     } catch (e) {
       debugPrint('Error deleting set: $e');
@@ -1848,9 +1888,9 @@ class _User1HomeExerciseDetailScreenState
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        Text(
+        const Text(
           'WORKOUT',
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.white54,
             fontSize: 12,
             fontWeight: FontWeight.w700,
@@ -1980,8 +2020,7 @@ class _User1HomeExerciseDetailScreenState
       actualByDate.putIfAbsent(date, () => []).add(set);
     }
 
-    final dates = actualByDate.keys.toList()
-      ..sort((a, b) => b.compareTo(a));
+    final dates = actualByDate.keys.toList()..sort((a, b) => b.compareTo(a));
 
     if (dates.isEmpty) {
       return const Center(
@@ -2367,7 +2406,7 @@ class _User1HomeCopyWorkoutScreenState
 }
 
 // ============================================================
-// USER 2 CALENDAR
+// USER 1 CALENDAR
 // ============================================================
 
 class User1HomeCalendarScreen extends StatefulWidget {
@@ -2387,7 +2426,6 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
   List<DateTime> _workoutDates = [];
   List<WorkoutSet> _selectedSets = [];
   Map<String, CopiedExerciseHistoryEntry> _selectedCopiedEntries = {};
-  Set<String> _missedWorkoutDateKeys = {};
 
   bool _loading = true;
 
@@ -2449,32 +2487,19 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
             );
           }
         }
-        final refreshedEntries = await CopiedWorkoutHistoryStorage.loadDay(
+        await CopiedWorkoutHistoryStorage.loadDay(
           userId: 'user1',
           date: dayEntry.key,
         );
-        final hasUnperformed = refreshedEntries.values.any(
-          (entry) => !entry.performed,
+        await WorkoutDayStatusStorage.clearMissed(
+          userId: 'user1',
+          date: dayEntry.key,
         );
-        if (hasUnperformed) {
-          await WorkoutDayStatusStorage.markMissed(
-            userId: 'user1',
-            date: dayEntry.key,
-          );
-        } else {
-          await WorkoutDayStatusStorage.clearMissed(
-            userId: 'user1',
-            date: dayEntry.key,
-          );
-        }
       }
       final selectedDate = _selectedDay ?? _dateOnly(DateTime.now());
       final selectedSets = await _database.getSetsByDate(
         userId: 'user1',
         date: selectedDate,
-      );
-      final missedKeys = await WorkoutDayStatusStorage.loadMissedDateKeys(
-        userId: 'user1',
       );
       final combinedDates = <DateTime>{
         ...dates.map(_dateOnly),
@@ -2486,7 +2511,6 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
         _workoutDates = combinedDates;
         _selectedSets = selectedSets;
         _selectedCopiedEntries = copiedByDate[_dateOnly(selectedDate)] ?? {};
-        _missedWorkoutDateKeys = missedKeys;
         _loading = false;
       });
     } catch (e) {
@@ -2503,9 +2527,6 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
     final copiedByDate = await CopiedWorkoutHistoryStorage.loadAllDays(
       userId: 'user1',
     );
-    final missedKeys = await WorkoutDayStatusStorage.loadMissedDateKeys(
-      userId: 'user1',
-    );
 
     if (!mounted) return;
     setState(() {
@@ -2515,7 +2536,6 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
         ...copiedByDate.keys.map(_dateOnly),
       }.toList()..sort((a, b) => b.compareTo(a));
       _selectedCopiedEntries = copiedByDate[_dateOnly(date)] ?? {};
-      _missedWorkoutDateKeys = missedKeys;
     });
   }
 
@@ -2531,11 +2551,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
   }
 
   bool _hasMissedWorkout(DateTime day) {
-    // A red day can still contain some recorded exercises: it means at least
-    // one prepared exercise was not saved before the day ended.
-    return _missedWorkoutDateKeys.contains(
-      WorkoutDayStatusStorage.dateKey(day),
-    );
+    return false;
   }
 
   Widget? _missedDayCell(DateTime day) {
@@ -2621,7 +2637,6 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
             child: Column(
               children: [
                 const SizedBox(height: 16),
-
                 Container(
                   width: 42,
                   height: 4,
@@ -2630,9 +2645,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-
                 const SizedBox(height: 18),
-
                 const Text(
                   'SELECT EXERCISE',
                   style: TextStyle(
@@ -2641,15 +2654,12 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-
                 const SizedBox(height: 10),
-
                 Expanded(
                   child: ListView.builder(
                     itemCount: exercises.length,
                     itemBuilder: (_, index) {
                       final exercise = exercises[index];
-
                       return ListTile(
                         title: Text(
                           exercise,
@@ -2659,9 +2669,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                           Icons.chevron_right,
                           color: Colors.white54,
                         ),
-                        onTap: () {
-                          Navigator.pop(ctx, exercise);
-                        },
+                        onTap: () => Navigator.pop(ctx, exercise),
                       );
                     },
                   ),
@@ -2676,15 +2684,10 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
 
   Future<void> _createWorkoutForSelectedDate() async {
     final date = _selectedDay ?? _dateOnly(DateTime.now());
-
     final selectedExercise = await _selectExercise();
+    if (selectedExercise == null || !mounted) return;
 
-    if (selectedExercise == null || !mounted) {
-      return;
-    }
-
-    await Navigator.push(
-      context,
+    await Navigator.push<PreparedSetsByExercise>(      context,
       MaterialPageRoute(
         builder: (_) => User1HomeExerciseDetailScreen(
           userId: 'user1',
@@ -2744,7 +2747,6 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
             child: Column(
               children: [
                 const SizedBox(height: 16),
-
                 Container(
                   width: 42,
                   height: 4,
@@ -2753,9 +2755,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-
                 const SizedBox(height: 18),
-
                 const Text(
                   'EDIT WORKOUT',
                   style: TextStyle(
@@ -2764,15 +2764,12 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-
                 const SizedBox(height: 10),
-
                 Expanded(
                   child: ListView.builder(
                     itemCount: exercises.length,
                     itemBuilder: (_, index) {
                       final exercise = exercises[index];
-
                       return ListTile(
                         title: Text(
                           exercise,
@@ -2782,9 +2779,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                           Icons.edit_outlined,
                           color: Colors.white54,
                         ),
-                        onTap: () {
-                          Navigator.pop(ctx, exercise);
-                        },
+                        onTap: () => Navigator.pop(ctx, exercise),
                       );
                     },
                   ),
@@ -2796,12 +2791,9 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
       },
     );
 
-    if (selectedExercise == null || !mounted) {
-      return;
-    }
+    if (selectedExercise == null || !mounted) return;
 
-    await Navigator.push(
-      context,
+    await Navigator.push<PreparedSetsByExercise>(      context,
       MaterialPageRoute(
         builder: (_) => User1HomeExerciseDetailScreen(
           userId: 'user1',
@@ -2829,8 +2821,6 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
       return;
     }
 
-    // Union actual workout rows with copied-only history rows. This preserves
-    // skipped exercises when a copied workout is copied again on a later day.
     final exerciseNames = <String>[];
     void addExerciseName(String name) {
       if (!exerciseNames.any(
@@ -2891,7 +2881,8 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
     if (confirmed != true) return;
 
     final prepared = <String, List<PreparedWorkoutSet>>{};
-    final copySnapshot = <String, List<Map<String, dynamic>>>{};
+    
+    final copySnapshot = <String, List<WorkoutSetEntry>>{};
     for (final exerciseName in exerciseNames) {
       final history = await _database.getExerciseHistory(
         userId: 'user1',
@@ -2941,11 +2932,9 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
             )
             .toList();
       } else {
-        // Keep the exercise in copied history even if its past entry had no
-        // valid set values. It will clearly remain NO PERFORM YET until saved.
         preparedSets = <PreparedWorkoutSet>[];
       }
-
+      
       prepared[exerciseName] = preparedSets;
       copySnapshot[exerciseName] = preparedSets
           .map(
@@ -2970,37 +2959,27 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
       performedExerciseNames: alreadyPerformedNames,
     );
 
-    // The prepared draft is editable UI state for today; durable copied history
-    // above remains available in the History tab even if the date changes.
     prepared.removeWhere(
       (name, _) => alreadyPerformedNames.any(
         (actualName) => actualName.toLowerCase() == name.toLowerCase(),
       ),
     );
     if (prepared.isNotEmpty) {
+      final serializedPrepared = <String, List<Map<String, dynamic>>>{};
+      for (final entry in prepared.entries) {
+        serializedPrepared[entry.key] = entry.value
+            .map((set) => <String, dynamic>{'weight': set.weight, 'reps': set.reps})
+            .toList();
+      }
       await PreparedWorkoutStorage.save(
         userId: 'user1',
         date: today,
-        sets: prepared.map(
-          (name, sets) => MapEntry(
-            name,
-            sets
-                .map(
-                  (set) => <String, dynamic>{
-                    'weight': set.weight,
-                    'reps': set.reps,
-                  },
-                )
-                .toList(),
-          ),
-        ),
+        sets: serializedPrepared,
       );
     } else {
       await PreparedWorkoutStorage.clear(userId: 'user1');
     }
 
-    // If this date is being re-copied and existing entries remain unperformed,
-    // its red calendar state will be set when the day becomes historical.
     if (!mounted) return;
     Navigator.pop(context, prepared);
   }
@@ -3018,32 +2997,24 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
       builder: (ctx) {
         return AlertDialog(
           backgroundColor: const Color(0xFF101C32),
-
           title: const Text(
             'Delete Workout?',
             style: TextStyle(color: Colors.white),
           ),
-
           content: Text(
             'Delete all actual and copied exercise history for ${_formatDate(date)}?',
             style: const TextStyle(color: Colors.white70),
           ),
-
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(ctx, false);
-              },
+              onPressed: () => Navigator.pop(ctx, false),
               child: const Text('CANCEL'),
             ),
-
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.redAccent,
               ),
-              onPressed: () {
-                Navigator.pop(ctx, true);
-              },
+              onPressed: () => Navigator.pop(ctx, true),
               child: const Text('DELETE'),
             ),
           ],
@@ -3071,11 +3042,9 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
       await _refreshSelectedDate();
 
       if (!mounted) return;
-
       _showMessage('Workout deleted.');
     } catch (e) {
       debugPrint('Error deleting workout: $e');
-
       _showMessage('Could not delete workout.');
     }
   }
@@ -3098,9 +3067,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
       height: 50,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-
         icon: Icon(icon, color: danger ? Colors.redAccent : Colors.white),
-
         label: Text(
           label,
           style: TextStyle(
@@ -3108,7 +3075,6 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-
         style: OutlinedButton.styleFrom(
           side: BorderSide(
             color: danger
@@ -3126,15 +3092,12 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final grouped = _groupExercises();
-
     final selectedDate = _selectedDay ?? _dateOnly(DateTime.now());
-
     final hasWorkout =
         _selectedSets.isNotEmpty || _selectedCopiedEntries.isNotEmpty;
 
     return Scaffold(
       backgroundColor: const Color(0xFF07111F),
-
       appBar: AppBar(
         backgroundColor: const Color(0xFF07111F),
         elevation: 0,
@@ -3143,86 +3106,65 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
           style: TextStyle(color: Colors.white),
         ),
       ),
-
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(14),
-
               children: [
                 Container(
                   decoration: BoxDecoration(
                     color: const Color(0xFF111D34),
                     borderRadius: BorderRadius.circular(18),
                   ),
-
                   child: TableCalendar(
                     firstDay: DateTime(2025, 1, 1),
-
                     lastDay: DateTime(2035, 12, 31),
-
                     focusedDay: _focusedDay,
-
                     selectedDayPredicate: (day) {
                       return _selectedDay != null &&
                           isSameDay(day, _selectedDay);
                     },
-
                     onDaySelected: _onDaySelected,
-
                     calendarFormat: CalendarFormat.month,
-
                     availableCalendarFormats: const {
                       CalendarFormat.month: 'Month',
                     },
-
                     calendarStyle: const CalendarStyle(
                       defaultTextStyle: TextStyle(color: Colors.white),
-
                       weekendTextStyle: TextStyle(color: Colors.white70),
-
                       outsideTextStyle: TextStyle(color: Colors.white24),
-
                       todayTextStyle: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
-
                       selectedTextStyle: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
-
                       todayDecoration: BoxDecoration(
                         color: Colors.transparent,
                         shape: BoxShape.circle,
                       ),
-
                       selectedDecoration: BoxDecoration(
                         color: Color(0xFF2563EB),
                         shape: BoxShape.circle,
                       ),
                     ),
-
                     headerStyle: const HeaderStyle(
                       titleTextStyle: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                       ),
-
                       formatButtonVisible: false,
-
                       leftChevronIcon: Icon(
                         Icons.chevron_left,
                         color: Colors.white,
                       ),
-
                       rightChevronIcon: Icon(
                         Icons.chevron_right,
                         color: Colors.white,
                       ),
                     ),
-
                     calendarBuilders: CalendarBuilders(
                       defaultBuilder: (context, day, focusedDay) =>
                           _missedDayCell(day),
@@ -3282,9 +3224,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
                 Text(
                   _formatDate(selectedDate),
                   style: const TextStyle(
@@ -3293,25 +3233,19 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-
                 const SizedBox(height: 12),
-
                 SizedBox(
                   height: 52,
                   child: ElevatedButton.icon(
                     onPressed: _createWorkoutForSelectedDate,
-
                     icon: const Icon(Icons.add),
-
                     label: Text(
                       'CREATE WORKOUT FOR ${_formatDate(selectedDate)}',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 10),
-
                 Column(
                   children: [
                     SizedBox(
@@ -3331,9 +3265,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 10),
-
                     Row(
                       children: [
                         Expanded(
@@ -3343,9 +3275,7 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                             onPressed: _editWorkoutForSelectedDate,
                           ),
                         ),
-
                         const SizedBox(width: 10),
-
                         Expanded(
                           child: _actionButton(
                             label: 'DELETE',
@@ -3358,18 +3288,14 @@ class _User1HomeCalendarScreenState extends State<User1HomeCalendarScreen> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 18),
-
                 if (!hasWorkout)
                   Container(
                     padding: const EdgeInsets.all(22),
-
                     decoration: BoxDecoration(
                       color: const Color(0xFF111D34),
                       borderRadius: BorderRadius.circular(18),
                     ),
-
                     child: const Text(
                       'No workout recorded on this date.',
                       textAlign: TextAlign.center,
