@@ -1,20 +1,21 @@
-import 'dart:ui';
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'screens/calendar/user1_calendar_screen.dart';
-import 'screens/user2/user2_screen.dart';
 import 'screens/diet/diet_screen.dart';
+import 'screens/exercise/user1_home_exercise_screen.dart';
 import 'screens/home/daily_metrics_screen.dart';
+import 'screens/settings/settings_screen.dart';
+import 'screens/stats/stats_screen.dart';
+import 'screens/user2/user2_screen.dart';
 import 'services/database_service.dart';
 import 'services/health_sync_service.dart';
-import 'screens/stats/stats_screen.dart';
-import 'screens/exercise/user1_home_exercise_screen.dart';
-import 'screens/settings/settings_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/sleep_gate_wrapper.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,12 @@ class FitTrackApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: AppTheme.background,
       ),
+      builder: (context, child) {
+        return SleepGateWrapper(
+          userId: 'user1',
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const HomeScreen(),
     );
   }
@@ -79,24 +86,24 @@ class _HomeScreenState extends State<HomeScreen>
   bool _healthSyncInProgress = false;
 
   @override
-void initState() {
-  super.initState();
+  void initState() {
+    super.initState();
 
-  WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addObserver(this);
 
-  // Let the Home screen render first.
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted) return;
+    // Let the Home screen render first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
 
-    _syncHealthAndLoadData();
+      _syncHealthAndLoadData();
 
-    // Refresh Health Connect data periodically without blocking startup.
-    _stepRefreshTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _syncStepsAndLoadData(),
-    );
-  });
-}
+      // Refresh Health Connect data periodically without blocking startup.
+      _stepRefreshTimer = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => _syncStepsAndLoadData(),
+      );
+    });
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -465,7 +472,7 @@ void initState() {
                 ),
                 if (_dailyData != null) ...[
                   const SizedBox(height: 16),
-                  Text(
+                  const Text(
                     'Today',
                     style: TextStyle(
                       fontSize: 12,
@@ -799,7 +806,6 @@ void initState() {
                 ),
 
                 const SizedBox(height: 22),
-
               ],
             ),
           ),
@@ -1251,11 +1257,6 @@ void initState() {
       ),
     );
   }
-
-  // ============================================================
-  // USER CARD
-  // ============================================================
-
 }
 
 // ============================================================
@@ -1323,7 +1324,6 @@ class User1Screen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 28),
-
                 _user1MenuCard(
                   context,
                   icon: Icons.analytics_outlined,
@@ -1338,9 +1338,7 @@ class User1Screen extends StatelessWidget {
                     );
                   },
                 ),
-
                 const SizedBox(height: 12),
-
                 _user1MenuCard(
                   context,
                   icon: Icons.bar_chart,
@@ -1355,9 +1353,7 @@ class User1Screen extends StatelessWidget {
                     );
                   },
                 ),
-
                 const SizedBox(height: 12),
-
               ],
             ),
           ),

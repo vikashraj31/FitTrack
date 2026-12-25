@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../services/database_service.dart';
+import '../../services/sleep_service.dart';
 import '../../theme/app_theme.dart';
 import '../exercise/exercise_screen.dart';
 
@@ -23,6 +24,7 @@ class _User1CalendarScreenState extends State<User1CalendarScreen> {
   List<WorkoutSet> _selectedDaySets = [];
   DailyDataData? _dailyData;
   double _actualCalories = 0;
+  double? _sleepHours;
 
   bool _loading = true;
   bool _loadingDay = false;
@@ -93,12 +95,18 @@ class _User1CalendarScreenState extends State<User1CalendarScreen> {
         date: day,
       );
 
+      final sleepHours = await SleepService.getSleepHours(
+        'user1',
+        day,
+      );
+
       if (!mounted) return;
 
       setState(() {
         _selectedDaySets = sets;
         _dailyData = dailyData;
         _actualCalories = calories;
+        _sleepHours = sleepHours;
         _loadingDay = false;
       });
     } catch (e) {
@@ -110,6 +118,7 @@ class _User1CalendarScreenState extends State<User1CalendarScreen> {
         _selectedDaySets = [];
         _dailyData = null;
         _actualCalories = 0;
+        _sleepHours = null;
         _loadingDay = false;
       });
     }
@@ -272,7 +281,7 @@ class _User1CalendarScreenState extends State<User1CalendarScreen> {
               const SizedBox(width: 8),
               _metric(
                 'Sleep',
-                '—',
+                SleepService.formatSleepHours(_sleepHours),
                 Icons.bedtime_outlined,
               ),
             ],
@@ -509,93 +518,93 @@ class _User1CalendarScreenState extends State<User1CalendarScreen> {
                             ),
                             padding: const EdgeInsets.only(bottom: 8),
                             child: TableCalendar(
-                          firstDay: DateTime(2025, 1, 1),
-                          lastDay: DateTime(2035, 12, 31),
-                          focusedDay: _focusedDay,
-                          selectedDayPredicate: (day) =>
-                              isSameDay(_selectedDay, day),
-                          onDaySelected: (selectedDay, focusedDay) {
-                            setState(() {
-                              _selectedDay = _dateOnly(selectedDay);
-                              _focusedDay = focusedDay;
-                            });
-                            _loadSelectedDay();
-                          },
-                          onPageChanged: (focusedDay) {
-                            _focusedDay = focusedDay;
-                          },
-                          calendarStyle: CalendarStyle(
-                            outsideDaysVisible: false,
-                            defaultTextStyle: const TextStyle(
-                              color: Color(0xFF8CC8FF),
-                            ),
-                            weekendTextStyle: const TextStyle(
-                              color: Color(0xFF8CC8FF),
-                            ),
-                            todayDecoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.10),
-                              shape: BoxShape.circle,
-                            ),
-                            selectedDecoration: BoxDecoration(
-                              color: AppTheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            selectedTextStyle: const TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            todayTextStyle: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            markersMaxCount: 1,
-                          ),
-                          headerStyle: const HeaderStyle(
-                            titleCentered: true,
-                            formatButtonVisible: false,
-                            titleTextStyle: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            leftChevronIcon: Icon(
-                              Icons.chevron_left,
-                              color: Colors.white70,
-                            ),
-                            rightChevronIcon: Icon(
-                              Icons.chevron_right,
-                              color: Colors.white70,
-                            ),
-                          ),
-                          daysOfWeekStyle: const DaysOfWeekStyle(
-                            weekdayStyle: TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11,
-                            ),
-                            weekendStyle: TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11,
-                            ),
-                          ),
-                          calendarBuilders: CalendarBuilders(
-                            markerBuilder: (context, day, events) {
-                              if (!_hasWorkout(day)) {
-                                return null;
-                              }
-
-                              return Positioned(
-                                bottom: 4,
-                                child: Container(
-                                  width: 5,
-                                  height: 5,
-                                  decoration: const BoxDecoration(
-                                    color: Colors.cyanAccent,
-                                    shape: BoxShape.circle,
-                                  ),
+                              firstDay: DateTime(2025, 1, 1),
+                              lastDay: DateTime(2035, 12, 31),
+                              focusedDay: _focusedDay,
+                              selectedDayPredicate: (day) =>
+                                  isSameDay(_selectedDay, day),
+                              onDaySelected: (selectedDay, focusedDay) {
+                                setState(() {
+                                  _selectedDay = _dateOnly(selectedDay);
+                                  _focusedDay = focusedDay;
+                                });
+                                _loadSelectedDay();
+                              },
+                              onPageChanged: (focusedDay) {
+                                _focusedDay = focusedDay;
+                              },
+                              calendarStyle: CalendarStyle(
+                                outsideDaysVisible: false,
+                                defaultTextStyle: const TextStyle(
+                                  color: Color(0xFF8CC8FF),
                                 ),
-                              );
-                            },
-                          ),
+                                weekendTextStyle: const TextStyle(
+                                  color: Color(0xFF8CC8FF),
+                                ),
+                                todayDecoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.10),
+                                  shape: BoxShape.circle,
+                                ),
+                                selectedDecoration: BoxDecoration(
+                                  color: AppTheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                selectedTextStyle: const TextStyle(
+                                  color: Colors.black,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                todayTextStyle: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                markersMaxCount: 1,
+                              ),
+                              headerStyle: const HeaderStyle(
+                                titleCentered: true,
+                                formatButtonVisible: false,
+                                titleTextStyle: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                leftChevronIcon: Icon(
+                                  Icons.chevron_left,
+                                  color: Colors.white70,
+                                ),
+                                rightChevronIcon: Icon(
+                                  Icons.chevron_right,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                              daysOfWeekStyle: const DaysOfWeekStyle(
+                                weekdayStyle: TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 11,
+                                ),
+                                weekendStyle: TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              calendarBuilders: CalendarBuilders(
+                                markerBuilder: (context, day, events) {
+                                  if (!_hasWorkout(day)) {
+                                    return null;
+                                  }
+
+                                  return Positioned(
+                                    bottom: 4,
+                                    child: Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: const BoxDecoration(
+                                        color: Colors.cyanAccent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),

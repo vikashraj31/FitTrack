@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
-
+import '../../services/custom_exercise_storage.dart';
 import '../../services/database_service.dart';
 import '../../services/copied_workout_history_storage.dart';
 import '../../services/exercise_preference_storage.dart';
@@ -471,10 +471,25 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
   }
 
   Future<void> _showExercisePicker() async {
-    final allExercises = await _database.getAllExerciseNames(
+    final dbExercises = await _database.getAllExerciseNames(
       userId: 'user1',
       defaultExercises: ExerciseCatalog.defaultExercises,
     );
+    final customNames = List<String>.from(
+      await CustomExerciseStorage.loadNames(),
+    );
+    final customDetails = Map<String, String>.from(
+      await CustomExerciseStorage.loadDetails(),
+    );
+
+    final seen = <String>{};
+    final allExercises = <String>[];
+    for (final name in [...dbExercises, ...customNames]) {
+      if (seen.add(name.toLowerCase())) {
+        allExercises.add(name);
+      }
+    }
+    allExercises.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
     if (!mounted) return;
 
@@ -508,37 +523,55 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
                 ),
                 const SizedBox(height: 10),
                 Expanded(
-                  child: allExercises.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No exercises available.',
-                            style: TextStyle(color: Colors.white54),
+                  child: ListView.builder(
+                    itemCount: allExercises.length + 1,
+                    itemBuilder: (_, index) {
+                      if (index == allExercises.length) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                          child: SizedBox(
+                            height: 48,
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                final created =
+                                    await _openAddNewExerciseDialog();
+                                if (created != null && ctx.mounted) {
+                                  Navigator.pop(ctx, created);
+                                }
+                              },
+                              icon: const Icon(Icons.add),
+                              label: const Text('ADD NEW EXERCISE'),
+                            ),
                           ),
-                        )
-                      : ListView.builder(
-                          itemCount: allExercises.length,
-                          itemBuilder: (_, index) {
-                            final exercise = allExercises[index];
-                            return ListTile(
-                              title: Text(
-                                exercise,
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                              subtitle: const Text(
-                                'Exercise',
-                                style: TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                color: Colors.white54,
-                              ),
-                              onTap: () => Navigator.pop(ctx, exercise),
-                            );
-                          },
+                        );
+                      }
+
+                      final exercise = allExercises[index];
+                      final detailText =
+                          customDetails[exercise] ??
+                          ExerciseCatalog.exerciseDetails[exercise] ??
+                          'Exercise';
+
+                      return ListTile(
+                        title: Text(
+                          exercise,
+                          style: const TextStyle(color: Colors.white),
                         ),
+                        subtitle: Text(
+                          detailText,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          color: Colors.white54,
+                        ),
+                        onTap: () => Navigator.pop(ctx, exercise),
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
@@ -547,11 +580,10 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
       },
     );
 
-    if (selected == null) return;
+    if (selected == null || !mounted) return;
 
-    if (!mounted) return;
-
-    await Navigator.push<PreparedSetsByExercise>(      context,
+    await Navigator.push<PreparedSetsByExercise>(
+      context,
       MaterialPageRoute(
         builder: (_) => User1HomeExerciseDetailScreen(
           userId: 'user1',
@@ -562,6 +594,102 @@ class _User1HomeExerciseScreenState extends State<User1HomeExerciseScreen> {
     );
 
     await _loadTodayWorkout();
+  }
+
+  Future<String?> _openAddNewExerciseDialog() async {
+    final nameCtrl = TextEditingController();
+    final setsCtrl = TextEditingController();
+    final repsCtrl = TextEditingController();
+    final rirCtrl = TextEditingController();
+    final restCtrl = TextEditingController();
+
+    final createdName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF101C32),
+        title: const Text(
+          'Add New Exercise',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(labelText: 'Exercise Name'),
+              ),
+              TextField(
+                controller: setsCtrl,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(labelText: 'Sets (e.g. 3)'),
+              ),
+              TextField(
+                controller: repsCtrl,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(labelText: 'Reps (e.g. 10-12)'),
+              ),
+              TextField(
+                controller: rirCtrl,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'RIR (e.g. 1 RIR / 0 last)',
+                ),
+              ),
+              TextField(
+                controller: restCtrl,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                  labelText: 'Rest (e.g. 60-90 sec)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('CANCEL'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final name = nameCtrl.text.trim();
+              if (name.isEmpty) return;
+
+              final parts = <String>[];
+              final sets = setsCtrl.text.trim();
+              final reps = repsCtrl.text.trim();
+              if (sets.isNotEmpty && reps.isNotEmpty) {
+                parts.add('${sets}x$reps');
+              } else if (reps.isNotEmpty) {
+                parts.add('$reps reps');
+              }
+              if (rirCtrl.text.trim().isNotEmpty) {
+                parts.add(rirCtrl.text.trim());
+              }
+              if (restCtrl.text.trim().isNotEmpty) {
+                parts.add('${restCtrl.text.trim()} rest');
+              }
+
+              await CustomExerciseStorage.addExercise(
+                name: name,
+                details: parts.join(' • '),
+              );
+              if (ctx.mounted) Navigator.pop(ctx, name);
+            },
+            child: const Text('SAVE'),
+          ),
+        ],
+      ),
+    );
+
+    nameCtrl.dispose();
+    setsCtrl.dispose();
+    repsCtrl.dispose();
+    rirCtrl.dispose();
+    restCtrl.dispose();
+    return createdName;
   }
 
   Future<void> _deleteTodayWorkout() async {
@@ -1676,13 +1804,12 @@ class _User1HomeExerciseDetailScreenState
   Future<void> _saveToday() async {
     if (_saving) return;
 
-    setState(() {
-      _saving = true;
-    });
+    setState(() => _saving = true);
 
     try {
       final today = _workoutDate;
       final enteredSets = <WorkoutSetMap>[];
+
       for (var i = 0; i < _weightControllers.length; i++) {
         final weightText = _weightControllers[i].text.trim();
         final repsText = _repsControllers[i].text.trim();
@@ -1690,7 +1817,7 @@ class _User1HomeExerciseDetailScreenState
 
         final weight = double.tryParse(weightText) ?? 0;
         final reps = int.tryParse(repsText) ?? 0;
-        if (weight <= 0 || reps <= 0) continue;
+        if (!weight.isFinite || weight <= 0 || reps <= 0) continue;
         enteredSets.add({'weight': weight, 'reps': reps});
       }
 
@@ -1704,8 +1831,6 @@ class _User1HomeExerciseDetailScreenState
         date: today,
       );
 
-      // Keep the configured order, not the order in which the user entered
-      // sets or opened exercise details.
       final configuredOrder = await _database.getAllExerciseNames(
         userId: widget.userId,
         defaultExercises: ExerciseCatalog.defaultExercises,
@@ -1718,8 +1843,6 @@ class _User1HomeExerciseDetailScreenState
           configuredIndex[widget.exerciseName.toLowerCase()] ??
           existingToday.length;
 
-      // Only replace today's rows after validating that at least one valid set
-      // is present. Merely opening and closing an exercise cannot erase data.
       for (final set in existingToday) {
         if (set.exerciseName.toLowerCase() ==
             widget.exerciseName.toLowerCase()) {
@@ -1727,80 +1850,93 @@ class _User1HomeExerciseDetailScreenState
         }
       }
 
+      var savedCount = 0;
       for (final set in enteredSets) {
+        final w = (set['weight'] as num).toDouble();
+        final r = (set['reps'] as num).toInt();
         await _database.saveSet(
           userId: widget.userId,
           exerciseName: widget.exerciseName,
-          weight: set['weight'] as double,
-          reps: set['reps'] as int,
+          weight: w,
+          reps: r,
           date: today,
           exerciseOrder: exerciseOrder,
         );
+        savedCount++;
+      }
+      if (savedCount == 0) {
+        _showMessage('Enter at least one valid set before saving.');
+        return;
       }
 
-      // Saving (including saving the copied values unchanged) means the
-      // exercise was performed today. A non-copied exercise simply has no
-      // sidecar row, so this operation is a safe no-op for it.
-      await CopiedWorkoutHistoryStorage.markPerformed(
-        userId: widget.userId,
-        date: today,
-        exerciseName: widget.exerciseName,
-        sets: enteredSets,
-      );
+      try {
+        await CopiedWorkoutHistoryStorage.markPerformed(
+          userId: widget.userId,
+          date: today,
+          exerciseName: widget.exerciseName,
+          sets: enteredSets,
+        );
 
-      final todayAfterSave = await _database.getSetsByDate(
-        userId: widget.userId,
-        date: today,
-      );
-      final orderedToday = <String>[];
-      for (final set in todayAfterSave) {
-        if (!orderedToday.any(
-          (name) => name.toLowerCase() == set.exerciseName.toLowerCase(),
-        )) {
-          orderedToday.add(set.exerciseName);
+        final todayAfterSave = await _database.getSetsByDate(
+          userId: widget.userId,
+          date: today,
+        );
+        final orderedToday = <String>[];
+        for (final set in todayAfterSave) {
+          if (!orderedToday.any(
+            (name) => name.toLowerCase() == set.exerciseName.toLowerCase(),
+          )) {
+            orderedToday.add(set.exerciseName);
+          }
         }
-      }
-      final todayOrders = <String, int>{
-        for (var i = 0; i < orderedToday.length; i++) orderedToday[i]: i,
-      };
-      await _database.updateExerciseOrder(
-        userId: widget.userId,
-        date: today,
-        exerciseOrders: todayOrders,
-      );
+        await _database.updateExerciseOrder(
+          userId: widget.userId,
+          date: today,
+          exerciseOrders: <String, int>{
+            for (var i = 0; i < orderedToday.length; i++) orderedToday[i]: i,
+          },
+        );
 
-      final hasUnperformed =
-          await CopiedWorkoutHistoryStorage.hasUnperformedExercises(
+        final hasUnperformed =
+            await CopiedWorkoutHistoryStorage.hasUnperformedExercises(
+              userId: widget.userId,
+              date: today,
+            );
+        if (!hasUnperformed) {
+          await WorkoutDayStatusStorage.clearMissed(
             userId: widget.userId,
             date: today,
           );
-      if (!hasUnperformed) {
-        await WorkoutDayStatusStorage.clearMissed(
-          userId: widget.userId,
-          date: today,
-        );
-      } else if (today.isBefore(_dateOnly(DateTime.now()))) {
-        await WorkoutDayStatusStorage.markMissed(
-          userId: widget.userId,
-          date: today,
-        );
+        } else if (today.isBefore(_dateOnly(DateTime.now()))) {
+          await WorkoutDayStatusStorage.markMissed(
+            userId: widget.userId,
+            date: today,
+          );
+        }
+      } catch (syncErr, st) {
+        debugPrint('SYNC ERR: $syncErr\n$st');
       }
 
-      await _loadData();
-
+      if (mounted) {
+        await _loadData();
+      }
       if (!mounted) return;
       _showMessage('Workout saved.');
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      debugPrint('Error saving exercise: $e');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
       if (!mounted) return;
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop(true);
+      }
+    } catch (e, st) {
+      debugPrint('SAVE ERR: $e\n$st');
+      if (!mounted) return;
+      final msg = e.toString();
+      if (msg.contains('pop a route')) return;
       _showMessage('Could not save workout.');
     } finally {
       if (mounted) {
-        setState(() {
-          _saving = false;
-        });
+        setState(() => _saving = false);
       }
     }
   }
@@ -1905,6 +2041,38 @@ class _User1HomeExerciseDetailScreenState
             fontSize: 21,
             fontWeight: FontWeight.w700,
           ),
+        ),
+        Builder(
+          builder: (_) {
+            final catalogDetails =
+                ExerciseCatalog.exerciseDetails[widget.exerciseName];
+            if (catalogDetails != null) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  catalogDetails,
+                  style: const TextStyle(color: Colors.cyanAccent, fontSize: 12),
+                ),
+              );
+            }
+            return FutureBuilder(
+              future: CustomExerciseStorage.loadDetails(),
+              builder: (context, snapshot) {
+                final map = snapshot.data;
+                final details = map is Map ? map[widget.exerciseName] : null;
+                if (details == null || details.toString().isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    details.toString(),
+                    style: const TextStyle(color: Colors.cyanAccent, fontSize: 12),
+                  ),
+                );
+              },
+            );
+          },
         ),
         const SizedBox(height: 20),
         ...List.generate(_weightControllers.length, (index) {

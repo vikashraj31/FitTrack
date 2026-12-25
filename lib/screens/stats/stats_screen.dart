@@ -1,7 +1,10 @@
+// FILE: lib/screens/stats/stats_screen.dart
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../services/database_service.dart';
 import '../../services/fitness_calculation_service.dart';
+import '../../services/gym_progress_report_service.dart';
+import '../../widgets/gym_progress_report_sheet.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -149,6 +152,8 @@ class _StatsScreenState extends State<StatsScreen> {
                   _buildPeriodSelector(),
                   const SizedBox(height: 18),
                   _buildOverviewCard(),
+                  const SizedBox(height: 12),
+                  _buildDownloadReportButton(),
                   const SizedBox(height: 16),
                   _buildMetricGrid(),
                   const SizedBox(height: 20),
@@ -272,6 +277,91 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
+  Widget _buildDownloadReportButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: ElevatedButton.icon(
+        onPressed: () {
+          showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: const Color(0xFF101C32),
+            builder: (_) => GymProgressReportSheet(
+              userId: 'user1',
+              loadSetsForRange: (from, to) async {
+                final start = DateTime(from.year, from.month, from.day);
+                final end = DateTime(to.year, to.month, to.day);
+                final daysCount = end.difference(start).inDays + 1;
+
+                final perDayLists = await Future.wait(
+                  List.generate(daysCount, (i) async {
+                    final d = start.add(Duration(days: i));
+                    final rows = await _database.getSetsByDate(
+                      userId: 'user1',
+                      date: d,
+                    );
+                    return rows
+                        .map(
+                          (r) => <String, dynamic>{
+                            'exerciseName': r.exerciseName,
+                            'date': d,
+                            'weight': r.weight,
+                            'reps': r.reps,
+                          },
+                        )
+                        .toList();
+                  }),
+                );
+
+                return perDayLists.expand((x) => x).toList();
+              },
+              loadDaySummariesForRange: (from, to) async {
+                final start = DateTime(from.year, from.month, from.day);
+                final end = DateTime(to.year, to.month, to.day);
+                final daysCount = end.difference(start).inDays + 1;
+                final history = await _database.getDailyDataHistory(
+                  userId: 'user1',
+                  days: daysCount + 30,
+                );
+
+                final summaries = <GymReportDaySummary>[];
+                for (final row in history) {
+                  final d = DateTime(
+                    row.date.year,
+                    row.date.month,
+                    row.date.day,
+                  );
+                  if (d.isBefore(start) || d.isAfter(end)) continue;
+                  final actualCalories = await _database.getActualCalories(
+                    userId: 'user1',
+                    date: d,
+                  );
+                  final totalCal = actualCalories.round();
+                  summaries.add(
+                    GymReportDaySummary(
+                      date: d,
+                      steps: row.steps,
+                      attendedGym: row.effortScore > 0,
+                      messCalories: totalCal,
+                      extraCalories: 0,
+                      effortScore: row.effortScore,
+                      sleepHours: null,
+                    ),
+                  );
+                }
+                summaries.sort((a, b) => a.date.compareTo(b.date));
+                return summaries;
+              },
+            ),
+          );
+        },
+        icon: const Icon(Icons.download),
+        label: const Text('Download Gym Progress Report'),
+      ),
+    );
+  }
+
   Widget _overviewValue(String title, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +402,6 @@ class _StatsScreenState extends State<StatsScreen> {
           value: _formatNumber(_avgSteps),
           icon: Icons.directions_walk_outlined,
         ),
-       
         _metricCard(
           title: 'Training Load',
           value: _formatNumber(_avgTrainingLoad),

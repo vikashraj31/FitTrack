@@ -387,6 +387,7 @@ class _User2ScreenState extends State<User2Screen> {
       userId: 'user2',
       defaultExercises: ExerciseCatalog.defaultExercises,
     );
+    allExercises.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
     if (!mounted) return;
 
@@ -1418,6 +1419,19 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen>
             fontSize: 21,
             fontWeight: FontWeight.w700,
           ),
+        ),
+        Builder(
+          builder: (_) {
+            final details = ExerciseCatalog.exerciseDetails[widget.exerciseName];
+            if (details == null) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                details,
+                style: const TextStyle(color: Colors.cyanAccent, fontSize: 12),
+              ),
+            );
+          },
         ),
         const SizedBox(height: 20),
         ...List.generate(_weightControllers.length, (index) {
