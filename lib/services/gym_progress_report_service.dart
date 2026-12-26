@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
-
+import 'sleep_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -160,6 +160,38 @@ class GymProgressReportService {
     return order.map((w) => '$w - ${byWeight[w]!.join(', ')}').join(' | ');
   }
 
+  static Future<GymProgressReportData> attachSleepHours(
+    GymProgressReportData report,
+  ) async {
+    final updated = <GymReportDaySummary>[];
+    for (final s in report.daySummaries) {
+      final day = _dayOnly(s.date);
+      final serviceHours = await SleepService.getSleepHours(report.userId, day);
+      print(
+        'SLEEP_PDF_DEBUG day=${_iso(day)} serviceHours=$serviceHours old=${s.sleepHours}',
+      );
+      final hours = serviceHours ?? s.sleepHours;
+      updated.add(
+        GymReportDaySummary(
+          date: s.date,
+          steps: s.steps,
+          attendedGym: s.attendedGym,
+          messCalories: s.messCalories,
+          extraCalories: s.extraCalories,
+          effortScore: s.effortScore,
+          sleepHours: hours,
+        ),
+      );
+    }
+    return GymProgressReportData(
+      userId: report.userId,
+      fromDate: report.fromDate,
+      toDate: report.toDate,
+      exercises: report.exercises,
+      daySummaries: updated,
+    );
+  }
+
   static Future<GymProgressReportData> buildReport({
     required String userId,
     required DateTime fromDate,
@@ -228,13 +260,30 @@ class GymProgressReportService {
       sections.add(GymReportExerciseSection(exerciseName: name, days: rows));
     }
 
-    final summaries = daySummaries
+    final filteredSummaries = daySummaries
         .where((s) {
           final d = _dayOnly(s.date);
           return !d.isBefore(start) && !d.isAfter(end);
         })
         .toList()
       ..sort((x, y) => _dayOnly(x.date).compareTo(_dayOnly(y.date)));
+
+    final summaries = <GymReportDaySummary>[];
+    for (final s in filteredSummaries) {
+      final sleepHours = s.sleepHours ??
+          await SleepService.getSleepHours(userId, _dayOnly(s.date));
+      summaries.add(
+        GymReportDaySummary(
+          date: s.date,
+          steps: s.steps,
+          attendedGym: s.attendedGym,
+          messCalories: s.messCalories,
+          extraCalories: s.extraCalories,
+          effortScore: s.effortScore,
+          sleepHours: sleepHours,
+        ),
+      );
+    }
 
     return GymProgressReportData(
       userId: userId,
@@ -389,17 +438,21 @@ class GymProgressReportService {
     required GymProgressReportData report,
     bool includeDaySummary = false,
   }) async {
+    final enrichedReport = await attachSleepHours(report);
+
     final dir = await getApplicationDocumentsDirectory();
     final outDir =
         Directory('${dir.path}${Platform.pathSeparator}FitTrackReports');
     if (!await outDir.exists()) await outDir.create(recursive: true);
 
     final base =
-        'fittrack_${report.userId}_${_iso(report.fromDate)}_to_${_iso(report.toDate)}';
+        'fittrack_${enrichedReport.userId}_${_iso(enrichedReport.fromDate)}_to_${_iso(enrichedReport.toDate)}';
     final pdfFile = File('${outDir.path}${Platform.pathSeparator}$base.pdf');
 
-    final pdfBytes =
-        await buildPdfBytes(report, includeDaySummary: includeDaySummary);
+    final pdfBytes = await buildPdfBytes(
+      enrichedReport,
+      includeDaySummary: includeDaySummary,
+    );
     await pdfFile.writeAsBytes(pdfBytes);
 
     final publicPaths = <String>[];
@@ -414,6 +467,8 @@ class GymProgressReportService {
         } catch (_) {}
       }
     }
+
+    print('SLEEP_PDF_SAVED path=${pdfFile.path} downloads=$publicPaths');
 
     return GymReportSavedFiles(
       pdfFile: pdfFile,
