@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'sleep_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -167,7 +167,7 @@ class GymProgressReportService {
     for (final s in report.daySummaries) {
       final day = _dayOnly(s.date);
       final serviceHours = await SleepService.getSleepHours(report.userId, day);
-      print(
+      debugPrint(
         'SLEEP_PDF_DEBUG day=${_iso(day)} serviceHours=$serviceHours old=${s.sleepHours}',
       );
       final hours = serviceHours ?? s.sleepHours;
@@ -468,7 +468,7 @@ class GymProgressReportService {
       }
     }
 
-    print('SLEEP_PDF_SAVED path=${pdfFile.path} downloads=$publicPaths');
+    debugPrint('SLEEP_PDF_SAVED path=${pdfFile.path} downloads=$publicPaths');
 
     return GymReportSavedFiles(
       pdfFile: pdfFile,

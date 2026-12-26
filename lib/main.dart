@@ -14,6 +14,7 @@ import 'screens/stats/stats_screen.dart';
 import 'screens/user2/user2_screen.dart';
 import 'services/database_service.dart';
 import 'services/health_sync_service.dart';
+import 'services/sleep_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/sleep_gate_wrapper.dart';
 
@@ -113,6 +114,87 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   // ==========================================================
+  // SCORE CALCULATIONS (SLEEP-AWARE)
+  // ==========================================================
+
+  Future<({double effortScore, double recoveryScore})> _computeScores({
+    required DateTime date,
+    required int steps,
+    required int stepTarget,
+    required double calories,
+    required double calorieTarget,
+  }) async {
+    final todaySets = await _database.getSetsByDate(
+      userId: 'user1',
+      date: date,
+    );
+    final todayLoad = todaySets.fold<double>(
+      0,
+      (total, set) => total + (set.weight * set.reps),
+    );
+
+    final dietScore = await _database.getDietFollowScore(
+      userId: 'user1',
+      date: date,
+    );
+
+    final recentLoads = await _database.getRecentTrainingLoads(
+      userId: 'user1',
+      date: date,
+    );
+
+    final recentWorkoutDays = await _database.getRecentWorkoutDayCount(
+      userId: 'user1',
+      date: date,
+    );
+
+    final sleepHours = await SleepService.getSleepHours('user1', date);
+
+    // Effort (100%): Workout 45%, Diet 30%, Sleep 15%, Steps 10%.
+    final workoutRatio =
+        todaySets.isEmpty ? 0.0 : _clamp((todaySets.length / 12.0) * 100) / 100;
+    final dietRatio = calorieTarget > 0
+        ? _clamp((calories / calorieTarget) * 100) / 100
+        : _clamp(dietScore) / 100;
+    final sleepRatio = sleepHours == null
+        ? 0.5
+        : _clamp((sleepHours / 8.0) * 100) / 100;
+    final stepsRatio = stepTarget > 0
+        ? _clamp((steps / stepTarget) * 100) / 100
+        : 0.0;
+
+    final effortScore = _clamp(
+      (workoutRatio * 45.0) +
+          (dietRatio * 30.0) +
+          (sleepRatio * 15.0) +
+          (stepsRatio * 10.0),
+    );
+
+    // Recovery (100%): Sleep 40%, Recent Load 30%, Rest Day 20%, Steps 10%.
+    final avgLoad = recentLoads.isEmpty
+        ? todayLoad
+        : recentLoads.reduce((a, b) => a + b) / recentLoads.length;
+    final loadFatigueRatio =
+        avgLoad <= 0 ? 0.0 : _clamp((avgLoad / 12000.0) * 100) / 100;
+    final loadReadiness = 1.0 - loadFatigueRatio;
+    final restScore = todaySets.isEmpty
+        ? (recentWorkoutDays <= 1 ? 1.0 : 0.7)
+        : 0.25;
+    final stepRecoveryRatio = stepTarget > 0
+        ? (1.0 - ((steps / stepTarget) - 0.85).abs()).clamp(0.0, 1.0)
+        : 0.5;
+
+    final recoveryScore = _clamp(
+      (sleepRatio * 40.0) +
+          (loadReadiness * 30.0) +
+          (restScore * 20.0) +
+          (stepRecoveryRatio * 10.0),
+    );
+
+    return (effortScore: effortScore, recoveryScore: recoveryScore);
+  }
+
+  // ==========================================================
   // AUTOMATIC HEALTH SYNC
   // ==========================================================
 
@@ -127,9 +209,11 @@ class _HomeScreenState extends State<HomeScreen>
       final healthData = await HealthSyncService.syncUser1Health();
 
       if (healthData != null) {
+        final now = DateTime.now();
+
         final existing = await _database.getDailyData(
           userId: 'user1',
-          date: DateTime.now(),
+          date: now,
         );
 
         final targets = await _database.getDailyTargets(
@@ -139,22 +223,32 @@ class _HomeScreenState extends State<HomeScreen>
         final steps = (healthData['steps'] as num?)?.toInt() ?? 0;
 
         final calorieTarget =
-            _dailyCalorieTargets[DateTime.now().weekday] ??
+            _dailyCalorieTargets[now.weekday] ??
             existing?.calorieTarget ??
             0;
 
         final stepTarget =
             targets?.stepTarget ?? existing?.stepTarget ?? 10000;
 
+        final calories = existing?.calories ?? 0;
+
+        final scores = await _computeScores(
+          date: now,
+          steps: steps,
+          stepTarget: stepTarget,
+          calories: calories,
+          calorieTarget: calorieTarget,
+        );
+
         await _database.saveDailyData(
           userId: 'user1',
-          date: DateTime.now(),
-          calories: existing?.calories ?? 0,
+          date: now,
+          calories: calories,
           calorieTarget: calorieTarget,
           steps: steps,
           stepTarget: stepTarget,
-          recoveryScore: existing?.recoveryScore ?? 0,
-          effortScore: existing?.effortScore ?? 0,
+          recoveryScore: scores.recoveryScore,
+          effortScore: scores.effortScore,
         );
       }
     } catch (e) {
@@ -178,26 +272,40 @@ class _HomeScreenState extends State<HomeScreen>
     _healthSyncInProgress = true;
 
     try {
+      final now = DateTime.now();
       final steps = await HealthSyncService.getTodaySteps();
 
       final existing = await _database.getDailyData(
         userId: 'user1',
-        date: DateTime.now(),
+        date: now,
       );
 
       final targets = await _database.getDailyTargets(
         userId: 'user1',
       );
 
+      final stepTarget = targets?.stepTarget ?? existing?.stepTarget ?? 10000;
+      final calories = existing?.calories ?? 0;
+      final calorieTarget =
+          _dailyCalorieTargets[now.weekday] ?? existing?.calorieTarget ?? 0;
+
+      final scores = await _computeScores(
+        date: now,
+        steps: steps,
+        stepTarget: stepTarget,
+        calories: calories,
+        calorieTarget: calorieTarget,
+      );
+
       await _database.saveDailyData(
         userId: 'user1',
-        date: DateTime.now(),
-        calories: existing?.calories ?? 0,
-        calorieTarget: existing?.calorieTarget ?? 0,
+        date: now,
+        calories: calories,
+        calorieTarget: calorieTarget,
         steps: steps,
-        stepTarget: targets?.stepTarget ?? existing?.stepTarget ?? 10000,
-        recoveryScore: existing?.recoveryScore ?? 0,
-        effortScore: existing?.effortScore ?? 0,
+        stepTarget: stepTarget,
+        recoveryScore: scores.recoveryScore,
+        effortScore: scores.effortScore,
       );
 
       await _loadDailyData();
@@ -230,42 +338,47 @@ class _HomeScreenState extends State<HomeScreen>
         return;
       }
 
-      // Calories come from the current Diet data.
       final actualCalories = await _database.getActualCalories(
         userId: 'user1',
         date: now,
       );
 
-      // Step Target comes from Settings / DailyTargets. Do not rely only on
-      // the cached DailyData.stepTarget value because Settings can update the
-      // target while this HomeScreen remains alive underneath the route.
       final targets = await _database.getDailyTargets(
         userId: 'user1',
       );
 
-      final currentStepTarget =
-          targets?.stepTarget ?? data.stepTarget;
-
+      final currentStepTarget = targets?.stepTarget ?? data.stepTarget;
       final currentCalorieTarget =
-          _dailyCalorieTargets[now.weekday] ??
-          data.calorieTarget;
+          _dailyCalorieTargets[now.weekday] ?? data.calorieTarget;
+
+      final scores = await _computeScores(
+        date: now,
+        steps: data.steps,
+        stepTarget: currentStepTarget,
+        calories: actualCalories,
+        calorieTarget: currentCalorieTarget,
+      );
 
       final refreshedData = data.copyWith(
         calories: actualCalories,
         calorieTarget: currentCalorieTarget,
         stepTarget: currentStepTarget,
+        recoveryScore: scores.recoveryScore,
+        effortScore: scores.effortScore,
       );
 
-      // Keep Home synchronized with the exact weekly Diet target and actual
-      // eaten calories. This prevents Home from using getPlannedCalories(),
-      // which can differ from the Diet screen's weekly target.
-      final caloriesChanged =
-          (data.calories - actualCalories).abs() > 0.001;
+      final caloriesChanged = (data.calories - actualCalories).abs() > 0.001;
       final calorieTargetChanged =
           (data.calorieTarget - currentCalorieTarget).abs() > 0.001;
       final stepTargetChanged = data.stepTarget != currentStepTarget;
+      final scoresChanged =
+          (data.recoveryScore - scores.recoveryScore).abs() > 0.05 ||
+          (data.effortScore - scores.effortScore).abs() > 0.05;
 
-      if (caloriesChanged || calorieTargetChanged || stepTargetChanged) {
+      if (caloriesChanged ||
+          calorieTargetChanged ||
+          stepTargetChanged ||
+          scoresChanged) {
         await _database.saveDailyData(
           userId: 'user1',
           date: now,
@@ -273,8 +386,8 @@ class _HomeScreenState extends State<HomeScreen>
           calorieTarget: currentCalorieTarget,
           steps: data.steps,
           stepTarget: currentStepTarget,
-          recoveryScore: data.recoveryScore,
-          effortScore: data.effortScore,
+          recoveryScore: scores.recoveryScore,
+          effortScore: scores.effortScore,
         );
       }
 
@@ -406,18 +519,18 @@ class _HomeScreenState extends State<HomeScreen>
     } else if (recovery <= 30) {
       message =
           'Your recovery is currently low. '
-          'Today’s score is influenced by your activity and training load. '
+          'Today’s score is influenced by your sleep, activity, and training load. '
           'If you have already trained, additional rest and avoiding '
           'unnecessary extra activity may support recovery.';
     } else if (recovery <= 60) {
       message =
           'Your recovery is currently moderate. '
-          'Your activity and training load are both contributing to '
+          'Your sleep, activity, and training load are contributing to '
           'today’s recovery score.';
     } else {
       message =
           'Your recovery is currently in a higher range. '
-          'Your activity and training load are contributing to today’s '
+          'Your sleep, activity, and training load are contributing to today’s '
           'overall balance.';
     }
 
@@ -1061,6 +1174,10 @@ class _HomeScreenState extends State<HomeScreen>
         final steps = _dailyData?.steps ?? 0;
         final target = _dailyData?.stepTarget ?? 0;
         final trainingLoad = await _getTodayTrainingLoad();
+        final sleepHours = await SleepService.getSleepHours(
+          'user1',
+          DateTime.now(),
+        );
 
         final dietScore = await _database.getDietFollowScore(
           userId: 'user1',
@@ -1070,20 +1187,26 @@ class _HomeScreenState extends State<HomeScreen>
         title = 'Effort';
 
         description =
-            'Your Effort score combines three contributors:\n\n'
-            '• Steps: 25%\n'
-            '• Diet Follow: 20%\n'
-            '• Workout: 55%\n\n'
+            'Your Effort score combines four contributors:\n\n'
+            '• Workout: 45%\n'
+            '• Diet Follow: 30%\n'
+            '• Sleep: 15%\n'
+            '• Steps: 10%\n\n'
             'Today’s steps: $steps'
             '${target > 0 ? ' / Target: $target' : ''}\n'
             'Diet follow: ${dietScore.round()}%\n'
-            'Training load: ${trainingLoad.round()}';
+            'Training load: ${trainingLoad.round()}\n'
+            'Sleep: ${sleepHours == null ? '—' : SleepService.formatSleepHours(sleepHours)}';
 
         break;
 
       case 'Recovery':
         final steps = _dailyData?.steps ?? 0;
         final target = _dailyData?.stepTarget ?? 0;
+        final sleepHours = await SleepService.getSleepHours(
+          'user1',
+          DateTime.now(),
+        );
 
         final recentLoads = await _database.getRecentTrainingLoads(
           userId: 'user1',
@@ -1106,17 +1229,18 @@ class _HomeScreenState extends State<HomeScreen>
         title = 'Recovery';
 
         description =
-            'Your Recovery score combines three contributors:\n\n'
-            '• Recent Training Load: 50%\n'
-            '• Activity / Steps: 30%\n'
-            '• Rest Days: 20%\n\n'
+            'Your Recovery score combines four contributors:\n\n'
+            '• Sleep: 40%\n'
+            '• Recent Training Load: 30%\n'
+            '• Rest Days: 20%\n'
+            '• Activity / Steps: 10%\n\n'
+            'Sleep: ${sleepHours == null ? '—' : SleepService.formatSleepHours(sleepHours)}\n'
             'Today’s steps: $steps'
             '${target > 0 ? ' / Target: $target' : ''}\n'
             'Training load — Today: ${todayLoad.round()}\n'
             'Yesterday: ${yesterdayLoad.round()}\n'
             '2 days ago: ${twoDaysAgoLoad.round()}\n'
-            'Workout days in recent 3 days: $recentWorkoutDays\n\n'
-            'Sleep is not used in the Recovery calculation.';
+            'Workout days in recent 3 days: $recentWorkoutDays';
 
         break;
 
@@ -1178,9 +1302,9 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  // ============================================================
+  // ==========================================================
   // TRAINING LOAD
-  // ============================================================
+  // ==========================================================
 
   Future<double> _getTodayTrainingLoad() async {
     final sets = await _database.getSetsByDate(
@@ -1194,9 +1318,9 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  // ============================================================
+  // ==========================================================
   // ACTION CARD
-  // ============================================================
+  // ==========================================================
 
   Widget _actionCard({
     required IconData icon,
