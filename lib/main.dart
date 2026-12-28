@@ -220,7 +220,10 @@ class _HomeScreenState extends State<HomeScreen>
           userId: 'user1',
         );
 
-        final steps = (healthData['steps'] as num?)?.toInt() ?? 0;
+        final rawSteps = (healthData['steps'] as num?)?.toInt() ?? 0;
+        final steps = (rawSteps == 0 && (existing?.steps ?? 0) > 0)
+            ? existing!.steps
+            : rawSteps;
 
         final calorieTarget =
             _dailyCalorieTargets[now.weekday] ??
@@ -230,26 +233,38 @@ class _HomeScreenState extends State<HomeScreen>
         final stepTarget =
             targets?.stepTarget ?? existing?.stepTarget ?? 10000;
 
-        final calories = existing?.calories ?? 0;
-
-        final scores = await _computeScores(
-          date: now,
-          steps: steps,
-          stepTarget: stepTarget,
-          calories: calories,
-          calorieTarget: calorieTarget,
-        );
-
         await _database.saveDailyData(
           userId: 'user1',
           date: now,
-          calories: calories,
+          calories: existing?.calories ?? 0,
           calorieTarget: calorieTarget,
           steps: steps,
           stepTarget: stepTarget,
-          recoveryScore: scores.recoveryScore,
-          effortScore: scores.effortScore,
+          recoveryScore: existing?.recoveryScore ?? 0,
+          effortScore: existing?.effortScore ?? 0,
         );
+
+        final yesterday = now.subtract(const Duration(days: 1));
+        final yesterdaySteps = await HealthSyncService.getStepsForDate(yesterday);
+        if (yesterdaySteps > 0) {
+          final yExisting = await _database.getDailyData(
+            userId: 'user1',
+            date: yesterday,
+          );
+          final yTargets = await _database.getDailyTargets(userId: 'user1');
+          await _database.saveDailyData(
+            userId: 'user1',
+            date: yesterday,
+            calories: yExisting?.calories ?? 0,
+            calorieTarget: _dailyCalorieTargets[yesterday.weekday] ??
+                yExisting?.calorieTarget ??
+                0,
+            steps: yesterdaySteps,
+            stepTarget: yTargets?.stepTarget ?? yExisting?.stepTarget ?? 10000,
+            recoveryScore: yExisting?.recoveryScore ?? 0,
+            effortScore: yExisting?.effortScore ?? 0,
+          );
+        }
       }
     } catch (e) {
       debugPrint('Home health sync error: $e');

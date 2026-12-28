@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 
@@ -54,44 +56,47 @@ class HealthSyncService {
   // STEPS
   // ============================================================
 
-  static Future<int> getTodaySteps() async {
+  static Future<int> getStepsForDate(DateTime date) async {
     try {
       if (!await _ensureAuthorization()) {
         debugPrint('Health authorization unavailable for steps.');
         return 0;
       }
 
+      final start = DateTime(date.year, date.month, date.day);
       final now = DateTime.now();
+      final isToday =
+          start.year == now.year &&
+          start.month == now.month &&
+          start.day == now.day;
+      final end = isToday ? now : start.add(const Duration(days: 1));
 
-      final midnight = DateTime(
-        now.year,
-        now.month,
-        now.day,
+      final totalSteps = await _health.getTotalStepsInInterval(
+        start,
+        end,
       );
 
-      try {
-        final totalSteps = await _health.getTotalStepsInInterval(
-          midnight,
-          now,
-        );
+      final steps = totalSteps ?? 0;
 
-        final steps = totalSteps ?? 0;
+      debugPrint(
+        'Health Connect steps for ${start.toIso8601String().split("T").first}: $steps',
+      );
 
-        debugPrint(
-          'Health Connect aggregated steps: $steps',
-        );
-
-        return steps;
-      } catch (e) {
-        debugPrint(
-          'Health Connect aggregated step read error: $e',
-        );
-        return 0;
-      }
+      return steps;
     } catch (e) {
-      debugPrint('Health steps read error: $e');
+      final msg = e.toString();
+      if (msg.contains('READ_HEALTH_DATA_IN_BACKGROUND') ||
+          msg.contains('must be in foreground')) {
+        debugPrint('Health Connect skipped: app not in foreground.');
+      } else {
+        debugPrint('Health steps read error for $date: $e');
+      }
       return 0;
     }
+  }
+
+  static Future<int> getTodaySteps() async {
+    return getStepsForDate(DateTime.now());
   }
 
   // ============================================================
@@ -101,18 +106,13 @@ class HealthSyncService {
   static Future<Map<String, dynamic>?> syncUser1Health() async {
     try {
       if (!await _ensureAuthorization()) {
-        debugPrint(
-          'Health Connect authorization not available.',
-        );
-
+        debugPrint('Health Connect authorization not available.');
         return null;
       }
 
       final steps = await getTodaySteps();
 
-      debugPrint(
-        'FitTrack Health Sync → steps=$steps',
-      );
+      debugPrint('FitTrack Health Sync -> steps=$steps');
 
       return {
         'steps': steps,

@@ -1344,6 +1344,10 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
     } else {
+      final safeSteps = (steps == 0 && existing.steps > 0)
+          ? existing.steps
+          : steps;
+
       await (update(dailyData)..where(
             (tbl) => tbl.id.equals(existing.id) & tbl.userId.equals(userId),
           ))
@@ -1351,7 +1355,7 @@ class AppDatabase extends _$AppDatabase {
             DailyDataCompanion(
               calories: Value(calories),
               calorieTarget: Value(calorieTarget),
-              steps: Value(steps),
+              steps: Value(safeSteps),
               stepTarget: Value(stepTarget),
               recoveryScore: Value(calculatedRecovery),
               effortScore: Value(calculatedEffort),

@@ -1966,7 +1966,7 @@ class _User1HomeExerciseDetailScreenState
         if (!stillHasTodaySet) {
           final existingPending = await PreparedWorkoutStorage.load(
             userId: widget.userId,
-            date: today,
+            date: today,  
           );
           final pendingKey = existingPending.keys.firstWhere(
             (k) => k.toLowerCase() == widget.exerciseName.toLowerCase(),
